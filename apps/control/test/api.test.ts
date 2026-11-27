@@ -62,6 +62,56 @@ describe("API auth", () => {
   });
 });
 
+describe("viewer token (read-only demo access for judges)", () => {
+  const VIEWER = { Authorization: "Bearer test-viewer-token" };
+
+  it("whoami reports the role for both tokens", async () => {
+    const { app } = makeApp();
+    const adminRes = await app.request("/api/whoami", { headers: ADMIN });
+    expect(await adminRes.json()).toEqual({ role: "admin" });
+    const viewerRes = await app.request("/api/whoami", { headers: VIEWER });
+    expect(await viewerRes.json()).toEqual({ role: "viewer" });
+  });
+
+  it("viewer may call every GET under /api", async () => {
+    const { app } = makeApp();
+    for (const path of [
+      "/api/environments",
+      "/api/configs?env=Development",
+      "/api/configs/ai_demo?env=Development",
+      "/api/rollouts/00000000-0000-0000-0000-000000000000",
+    ]) {
+      const res = await app.request(path, { headers: VIEWER });
+      expect([200, 404], path).toContain(res.status); // never 401/403 on GET
+    }
+  });
+
+  it("viewer mutating call → 403 read_only, even with X-Reins-Actor", async () => {
+    const { app } = makeApp();
+    const res = await app.request(
+      "/api/rollouts/00000000-0000-0000-0000-000000000000/approve",
+      post(undefined, { ...VIEWER, "X-Reins-Actor": "judge" }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "read_only" });
+
+    const create = await app.request(
+      "/api/configs/ai_demo/rollouts",
+      post({ env: "Development", candidateKey: "candidate" }, { ...VIEWER, "X-Reins-Actor": "judge" }),
+    );
+    expect(create.status).toBe(403);
+    expect(await create.json()).toMatchObject({ error: "read_only" });
+  });
+
+  it("unknown tokens still 401 when no viewer token is configured", async () => {
+    const { app } = makeApp();
+    const res = await app.request("/api/environments", {
+      headers: { Authorization: "Bearer not-the-viewer-token" },
+    });
+    expect(res.status).toBe(401);
+  });
+});
+
 describe("rollout lifecycle over the API", () => {
   it("create → start → approve → pause → resume → rollback → resolve", async () => {
     const { app, admin, store } = makeApp();

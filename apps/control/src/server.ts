@@ -3,8 +3,10 @@
  * /healthz and the static console (web/dist, built by WS6). Full contract: docs/control-api.md.
  *
  * Auth: the collector needs `Authorization: Bearer <REINS_COLLECTOR_KEY>`, the console API
- * needs `Bearer <REINS_ADMIN_TOKEN>`, and every mutating /api call needs an
+ * needs `Bearer <REINS_ADMIN_TOKEN>` (or the read-only `<REINS_VIEWER_TOKEN>` for judges:
+ * GETs only, mutations → 403 `read_only`), and every mutating /api call needs an
  * `X-Reins-Actor: <name>` header (D4 — human actions are recorded in the audit trail).
+ * `GET /api/whoami` reports the token's role so the console renders a read-only badge.
  */
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -206,7 +208,7 @@ function rolloutView(r: RolloutRow) {
 // ---------------------------------------------------------------------------
 // app
 
-type AppContext = { Variables: { actor: string } };
+type AppContext = { Variables: { actor: string; role: "admin" | "viewer" } };
 
 export function buildApp(deps: ServerDeps): Hono<AppContext> {
   const { store, admin, config, guardLoop } = deps;
@@ -299,10 +301,19 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
   // ------------------------------------------------------------- admin auth
 
   app.use("/api/*", async (c: Context, next: Next) => {
-    if (!tokenEqual(bearerToken(c), config.adminToken)) {
+    const token = bearerToken(c);
+    const isAdmin = tokenEqual(token, config.adminToken);
+    const isViewer =
+      !isAdmin && config.viewerToken !== null && tokenEqual(token, config.viewerToken);
+    if (!isAdmin && !isViewer) {
       return c.json({ error: "unauthorized" }, 401);
     }
+    const role = isAdmin ? "admin" : "viewer";
+    c.set("role", role);
     if (c.req.method !== "GET") {
+      if (role === "viewer") {
+        return c.json({ error: "read_only", message: "viewer token is read-only (demo access)" }, 403);
+      }
       const actor = c.req.header("X-Reins-Actor")?.trim();
       if (!actor) {
         return c.json(
@@ -319,6 +330,8 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
   });
 
   const actorOf = (c: Context<AppContext>): string => c.get("actor");
+
+  app.get("/api/whoami", (c) => c.json({ role: c.get("role") as "admin" | "viewer" }));
 
   const resolveEnv = (name: string | undefined) => {
     const env = name ? envByName(config, name) : undefined;

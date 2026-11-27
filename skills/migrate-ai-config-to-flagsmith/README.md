@@ -58,6 +58,12 @@ cat ai-migration-plan.json   # 2 configs: ai_triage (gpt-4o-mini), ai_answer (cl
 node ../../scripts/plan-to-cli.mjs ai-migration-plan.json
 ```
 
+`examples/fixture-wrapper/` mirrors a real-world setup (LLM wrapper, model
+aliases with env defaults, composed `[...].join('\n')` prompts) — the
+inventory resolves it to 2 configs with `model_source` and `interpolated`
+prompts, 0 skipped. `examples/knock-knock-run.md` is the measured run on the
+real codebase it was modelled on.
+
 ## Tests
 
 ```sh
@@ -83,6 +89,13 @@ agent's own reasoning.
 
 <!-- TODO(demo): fill in after the recorded demo run, e.g. "demo run: 41,230
 tokens (input + cache-read + output), Claude Code, claude-sonnet-4-5". -->
+
+**Real messy codebase (knock-knock), 2026-11-27, Development env:** 3 call
+sites (wrapper + aliases + composed prompts) migrated end-to-end — **16 CLI
+calls, 2,037 bytes of CLI stdout (~509 tokens, bytes/4)** — PARITY PASS 3/3,
+branch typechecks clean. Full evidence:
+[examples/knock-knock-run.md](examples/knock-knock-run.md). Agent session
+token count pending from the parent session (see that file for why).
 
 **How to measure (Track 04 judging criterion):**
 

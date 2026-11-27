@@ -16,6 +16,7 @@ import type {
   Environment,
   Evaluation,
   ExperimentResults,
+  Role,
   Rollout,
   RolloutAction,
   TimeseriesBucket,
@@ -312,6 +313,10 @@ export function createMockApi(): ApiClient {
   };
 
   return {
+    async whoami(): Promise<{ role: Role }> {
+      return { role: "admin" }; // mock mode is always full-access
+    },
+
     async listEnvironments(): Promise<{ environments: Environment[] }> {
       return {
         environments: [

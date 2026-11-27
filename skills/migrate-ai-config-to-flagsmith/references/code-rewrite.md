@@ -99,6 +99,20 @@ const cfg = await reins.get(key, { identity, sessionId });
 // cfg.model, cfg.params, cfg.prompt.text — with code defaults as fallback
 ```
 
+## Aliased models (`model_source` in the plan)
+
+When the plan records `model_source: {alias, env, default, ...}`, the old code
+selected the model through an env var. Keep that override working — flag wins
+when enabled, env var remains the override, old default last:
+
+```ts
+const cfg = await getAiConfig("courier", {
+  model: process.env.LLM_FAST || "claude-haiku-4-5", // was: ENV.llmFast default
+  params: DEFAULT_PARAMS,
+  promptText: DEFAULT_PROMPT,
+});
+```
+
 ## Tidy-up checklist
 
 - Delete the old constants only after the PR is merged and prod parity passes;

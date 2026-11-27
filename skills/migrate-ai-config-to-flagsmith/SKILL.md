@@ -41,23 +41,35 @@ Troubleshooting below. Do not touch production until step 7.
 node scripts/inventory.mjs . --write --out ai-migration-plan.json
 ```
 
-Scans JS/TS/Python for model ids, system prompts and model params, groups them
+Scans JS/TS/Python for model ids, system prompts and model params — including
+LLM wrapper functions and their call sites (model aliases resolved to their
+env-default ids, composed `[...].join('\n')` prompts templated) — groups them
 into one proposed AI config per call site, writes prompt texts to
 `prompts/<key>/1.md` and writes a compact JSON plan (never the prompt text) to
 `--out` (shell `>` would write UTF-16 on Windows PowerShell 5.1). Nothing
 remote has changed. Undo: delete `prompts/` and the plan file.
 
+**Complete the plan (only if needed).** If the plan's `skipped` or
+`unresolved` lists are non-empty and any of those call sites are in scope,
+fill them in by hand: read ONLY the listed `file:line` with tight context
+(`rg -n -C 8 '<pattern>' <file>` — never whole files), edit the plan JSON
+(move the entry to `configs` with a key, model, params and prompt ref), and
+write the prompt file yourself. Leave out-of-scope entries listed for the
+human.
+
 ## 2. STOP — approve the plan
 
 Read `ai-migration-plan.json` and show the human:
 - a table (≤15 rows: feature, model, params, prompt ref, file:line) of `configs`;
-- the `skipped` list (call sites with no detectable prompt or model — SPEC
-  requires both, so **no flag is created for them**; ask whether to migrate
-  them by hand);
+- the `skipped`/`unresolved` lists (call sites the scanner could not fill —
+  SPEC requires both a model and a prompt, so **no flag is created for them**;
+  ask whether to migrate any of them by hand);
 - for every prompt marked `"interpolated": true`: the `vars` mapping
   (placeholder → original expression). **The human must confirm each mapping
   is correct before continuing** — the prompt files already contain the
-  `{{var}}` placeholders, and a wrong mapping is a silent behaviour change.
+  `{{var}}` placeholders, and a wrong mapping is a silent behaviour change;
+- for every config with `model_source`: the env var stays authoritative as an
+  override (the rewrite keeps `process.env.<ENV> || <flag value>`).
 
 The human may edit the plan file (keys, models, params, vars). **Do not
 continue until the human approves the plan in words.**

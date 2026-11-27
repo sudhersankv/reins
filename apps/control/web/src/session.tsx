@@ -4,8 +4,8 @@
  * in the header so every approval is attributable on camera.
  */
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { createApi, type ApiClient, type ApiCredentials } from "./api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createApi, type ApiClient, type ApiCredentials, type Role } from "./api";
 import { createMockApi } from "./mock";
 
 const LS_KEY = "reins.session.v1";
@@ -16,6 +16,8 @@ export const FLAGSMITH_URL: string =
 export interface Session {
   creds: ApiCredentials;
   api: ApiClient;
+  /** From GET /api/whoami; null while unknown. "viewer" = read-only demo access. */
+  role: Role | null;
 }
 
 interface SessionCtx {
@@ -48,6 +50,31 @@ function load(): ApiCredentials | null {
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [creds, setCreds] = useState<ApiCredentials | null>(() => (MOCK ? null : load()));
+  const [role, setRole] = useState<Role | null>(MOCK ? "admin" : null);
+
+  // Resolve the session role once per credential set (viewer = read-only demo access).
+  useEffect(() => {
+    if (MOCK) {
+      setRole("admin");
+      return;
+    }
+    if (!creds) {
+      setRole(null);
+      return;
+    }
+    let cancelled = false;
+    createApi(creds)
+      .whoami()
+      .then((res) => {
+        if (!cancelled) setRole(res.role);
+      })
+      .catch(() => {
+        if (!cancelled) setRole(null); // unknown — treat as admin; the server enforces anyway
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [creds]);
 
   const signIn = useCallback((c: ApiCredentials) => {
     if (!MOCK) {
@@ -74,17 +101,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SessionCtx>(() => {
     if (MOCK) {
       return {
-        session: { creds: { baseUrl: "mock", token: "mock", actor: "you" }, api: createMockApi() },
+        session: {
+          creds: { baseUrl: "mock", token: "mock", actor: "you" },
+          api: createMockApi(),
+          role: "admin",
+        },
         signIn,
         signOut,
       };
     }
     return {
-      session: creds ? { creds, api: createApi(creds) } : null,
+      session: creds ? { creds, api: createApi(creds), role } : null,
       signIn,
       signOut,
     };
-  }, [creds, signIn, signOut]);
+  }, [creds, role, signIn, signOut]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

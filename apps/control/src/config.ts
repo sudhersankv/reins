@@ -20,6 +20,8 @@ const configSchema = z.object({
   /** e.g. "Development=<env api key>,Production=<env api key>" */
   REINS_ENVIRONMENTS: z.string().min(1),
   REINS_ADMIN_TOKEN: z.string().min(8),
+  /** Optional read-only token for judges: GET /api only, mutations → 403 read_only. */
+  REINS_VIEWER_TOKEN: z.string().min(8).optional(),
   REINS_COLLECTOR_KEY: z.string().min(8),
   REINS_GUARD_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
   REINS_ALERT_WEBHOOK_URL: z.url().optional(),
@@ -33,6 +35,8 @@ export interface ControlConfig {
   flagsmithProjectId: number;
   environments: ReinsEnvironment[];
   adminToken: string;
+  /** Optional read-only token (judges): all GET /api; mutations → 403 read_only. */
+  viewerToken: string | null;
   collectorKey: string;
   guardIntervalMs: number;
   alertWebhookUrl: string | null;
@@ -76,6 +80,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlConfig 
     flagsmithProjectId: e.FLAGSMITH_PROJECT_ID,
     environments: parseEnvironments(e.REINS_ENVIRONMENTS),
     adminToken: e.REINS_ADMIN_TOKEN,
+    viewerToken: e.REINS_VIEWER_TOKEN ?? null,
     collectorKey: e.REINS_COLLECTOR_KEY,
     guardIntervalMs: e.REINS_GUARD_INTERVAL_MS,
     alertWebhookUrl: e.REINS_ALERT_WEBHOOK_URL ?? null,

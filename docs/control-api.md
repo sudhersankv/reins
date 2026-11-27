@@ -8,10 +8,20 @@ All responses are JSON. Errors look like `{"error": "<code>", "message": "<detai
 | Surface | Header |
 |---|---|
 | `POST /v1/runs` (collector) | `Authorization: Bearer <REINS_COLLECTOR_KEY>` |
-| `/api/*` (console) | `Authorization: Bearer <REINS_ADMIN_TOKEN>` |
+| `/api/*` (console, full access) | `Authorization: Bearer <REINS_ADMIN_TOKEN>` |
+| `/api/*` GET only (judges / demo) | `Authorization: Bearer <REINS_VIEWER_TOKEN>` |
 | every **mutating** `/api` call additionally | `X-Reins-Actor: <human name>` → recorded in the audit trail (D4). Missing → `403 {"error":"actor_required"}`. |
 
-No token → `401`. No actor on a mutating call → `403`.
+No token → `401`. No actor on a mutating call → `403`. A mutating call with the viewer
+token → `403 {"error":"read_only"}` regardless of `X-Reins-Actor`. Both tokens are compared
+timing-safely.
+
+### `GET /api/whoami`
+Reports the caller's role so the console can render read-only mode:
+```json
+{ "role": "admin" }
+```
+(`"admin"` or `"viewer"`.)
 
 ## Conventions
 

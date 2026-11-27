@@ -95,7 +95,8 @@ web/dist/             console placeholder (WS6 builds the real UI)
 | `FLAGSMITH_ADMIN_API_KEY` | org master API key (sent as `Api-Key`, never logged) |
 | `FLAGSMITH_PROJECT_ID` | numeric project id |
 | `REINS_ENVIRONMENTS` | `Development=<env client key>,Production=<env client key>` |
-| `REINS_ADMIN_TOKEN` | Bearer token for `/api/*` |
+| `REINS_ADMIN_TOKEN` | Bearer token for `/api/*` (full access) |
+| `REINS_VIEWER_TOKEN` | Optional read-only token (judges): all GET `/api`, mutations → `403 read_only` |
 | `REINS_COLLECTOR_KEY` | Bearer token for `POST /v1/runs` |
 | `REINS_GUARD_INTERVAL_MS` | guard loop interval, default 30000 |
 | `REINS_ALERT_WEBHOOK_URL` | optional breach alert target |
@@ -117,8 +118,9 @@ It never prints values.
 ## Test / typecheck
 
 ```powershell
-pnpm --filter reins-control test        # 88 tests, vitest
+pnpm --filter reins-control test        # vitest (Postgres suite needs TEST_DATABASE_URL)
 pnpm --filter reins-control typecheck
+cd apps/control/web && npm test         # console tests
 ```
 
 ## Deploy (Fly only — never local Docker)

@@ -354,6 +354,42 @@ def ask(q):
   assert.equal(byKey.pybot?.prompt.ref, "pybot@1");
 });
 
+test("wrapper call sites: alias models resolve via env defaults, composed prompts extracted", () => {
+  const fixtureWrapper = join(skillRoot, "examples", "fixture-wrapper");
+  const plan = JSON.parse(run([fixtureWrapper]).stdout);
+
+  assert.equal(plan.configs.length, 2, JSON.stringify(plan, null, 2));
+  assert.deepEqual(plan.skipped, []);
+  assert.deepEqual(plan.unresolved, []);
+  const byKey = Object.fromEntries(plan.configs.map((c) => [c.key, c]));
+
+  // alias 'fast' -> LLM_FAST -> claude-haiku-4-5
+  const c1 = byKey.courier;
+  assert.equal(c1.feature, "ai_courier");
+  assert.equal(c1.file, "server/agents/courier.ts");
+  assert.equal(c1.model, "claude-haiku-4-5");
+  assert.deepEqual(c1.model_source, {
+    alias: "fast",
+    env: "LLM_FAST",
+    default: "claude-haiku-4-5",
+    file: "server/env.ts",
+    line: 4,
+  });
+  assert.equal(c1.prompt.interpolated, true);
+  assert.equal(c1.prompt.vars.name, "this.name");
+  assert.equal(c1.prompt.vars.agenda, "AGENDA_RULES[this.agenda]");
+  assert.equal(c1.prompt.vars.budget, "budget");
+  assert.match(c1.prompt.vars.memory_line, /this\.memoryLine \? /, "conditional element becomes one var");
+
+  // alias 'strong' -> LLM_STRONG -> claude-sonnet-5-5
+  const c2 = byKey.courier_2;
+  assert.equal(c2.model, "claude-sonnet-5-5");
+  assert.equal(c2.model_source.alias, "strong");
+  assert.equal(c2.model_source.env, "LLM_STRONG");
+  assert.equal(c2.prompt.interpolated, true);
+  assert.match(c2.prompt.vars.force, /\? /, "force conditional becomes one var");
+});
+
 test("interpolated prompts are written with {{var}} placeholders, not raw expressions", () => {
   const tmp = mkdtempSync(join(tmpdir(), "ai-inv-interp-"));
   mkdirSync(join(tmp, "src"), { recursive: true });

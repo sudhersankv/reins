@@ -180,6 +180,9 @@ export interface ExperimentResults {
   exposures: unknown;
 }
 
+/** Session role reported by GET /api/whoami (viewer = read-only demo access). */
+export type Role = "admin" | "viewer";
+
 export type RolloutAction =
   | "start"
   | "approve"
@@ -213,6 +216,7 @@ export class ApiError extends Error {
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface ApiClient {
+  whoami(): Promise<{ role: Role }>;
   listEnvironments(): Promise<{ environments: Environment[] }>;
   listConfigs(env: string): Promise<ConfigListResponse>;
   getConfig(feature: string, env: string, windowMinutes?: number): Promise<ConfigDetailResponse>;
@@ -267,6 +271,7 @@ export function createApi(creds: ApiCredentials, fetchImpl?: FetchLike): ApiClie
   }
 
   return {
+    whoami: () => request("GET", "/api/whoami"),
     listEnvironments: () => request("GET", "/api/environments"),
     listConfigs: (env) => request("GET", `/api/configs?env=${encodeURIComponent(env)}`),
     getConfig: (feature, env, windowMinutes = 60) =>

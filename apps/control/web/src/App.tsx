@@ -96,6 +96,11 @@ export default function App() {
           ) : null}
         </div>
         <div className="spacer" />
+        {session.role === "viewer" && (
+          <span className="pill approaching" data-testid="viewer-badge" title="read-only access">
+            read-only demo access
+          </span>
+        )}
         <span className="muted text-sm">
           signed in as <strong className="mono">{session.creds.actor}</strong>
         </span>

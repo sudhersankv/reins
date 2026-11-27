@@ -183,6 +183,7 @@ export function ConfigDetail({ env }: { env: string }) {
                 actor={session.creds.actor}
                 busy={busy}
                 onAction={runAction}
+                readOnly={session.role === "viewer"}
               />
             ) : (
               <NewRolloutForm
@@ -191,6 +192,7 @@ export function ConfigDetail({ env }: { env: string }) {
                 variants={data.variants}
                 busy={busy}
                 onCreate={create}
+                readOnly={session?.role === "viewer"}
               />
             )}
           </div>

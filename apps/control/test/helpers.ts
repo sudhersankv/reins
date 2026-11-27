@@ -22,6 +22,7 @@ export function testConfig(overrides: Partial<ControlConfig> = {}): ControlConfi
       { name: "Production", key: "prod-env-key" },
     ],
     adminToken: "test-admin-token",
+    viewerToken: "test-viewer-token",
     collectorKey: "test-collector-key",
     guardIntervalMs: 30_000,
     alertWebhookUrl: null,

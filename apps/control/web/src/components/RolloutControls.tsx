@@ -51,12 +51,15 @@ export function RolloutControls({
   actor,
   busy,
   onAction,
+  readOnly = false,
 }: {
   rollout: Rollout;
   environment: string;
   actor: string;
   busy: boolean;
   onAction: (action: RolloutAction) => Promise<void>;
+  /** Viewer sessions (read-only demo access): every action is disabled. */
+  readOnly?: boolean;
 }) {
   const [pending, setPending] = useState<{ action: RolloutAction; copy: ConfirmCopy } | null>(null);
 
@@ -103,7 +106,8 @@ export function RolloutControls({
               type="button"
               data-testid={`action-${a}`}
               className={a === "rollback" ? "btn danger" : a === "pause" ? "btn" : "btn primary"}
-              disabled={busy || rollout.pendingAction !== null}
+              disabled={busy || rollout.pendingAction !== null || readOnly}
+              title={readOnly ? "read-only access" : undefined}
               onClick={() => ask(a)}
             >
               {actionLabel(a, rollout)}
@@ -140,6 +144,7 @@ export function NewRolloutForm({
   variants,
   busy,
   onCreate,
+  readOnly = false,
 }: {
   feature: string;
   environment: string;
@@ -152,6 +157,8 @@ export function NewRolloutForm({
     split: number;
     windowMinutes: number;
   }) => Promise<void>;
+  /** Viewer sessions (read-only demo access): creation is disabled. */
+  readOnly?: boolean;
 }) {
   const candidates = variants.filter((v) => v.key !== "control" && v.value.ok);
   const [mode, setMode] = useState<"rollout" | "experiment">("rollout");
@@ -251,7 +258,12 @@ export function NewRolloutForm({
           {error}
         </p>
       )}
-      <button type="submit" className="btn primary" disabled={busy || candidateKey === ""}>
+      <button
+        type="submit"
+        className="btn primary"
+        disabled={busy || candidateKey === "" || readOnly}
+        title={readOnly ? "read-only access" : undefined}
+      >
         {busy ? "Creating…" : `Create ${mode === "rollout" ? "draft rollout" : "experiment"}`}
       </button>
     </form>

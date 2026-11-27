@@ -20,6 +20,13 @@
  *     with a vars mapping the human must confirm at the plan-approval gate.
  *   - model params: temperature, top_p, top_k, max_tokens, max_output_tokens,
  *     max_completion_tokens.
+ *   - LLM wrappers (see llm-wrappers.mjs): functions whose bodies call a
+ *     recognised LLM endpoint are wrappers; their call sites are LLM call
+ *     sites. Model aliases (model: 'fast') are resolved through the wrapper's
+ *     alias map to env-default model ids (recorded as model_source), and
+ *     composed prompts ([...].join('\n'), concatenations, conditional
+ *     elements) are templated with {{var}} placeholders. Call sites that
+ *     cannot be resolved mechanically land in "unresolved" for hand-filling.
  *
  * One config per call site (a file may yield several). Sites missing a model
  * or a prompt are listed under "skipped" — SPEC requires both.
@@ -40,11 +47,14 @@ import {
   existsSync,
 } from "node:fs";
 import { join, resolve, relative, extname, basename, dirname } from "node:path";
+import { findWrapperSites, deriveVarName } from "./llm-wrappers.mjs";
 
 const EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py"]);
 const IGNORE_DIRS = new Set([
   "node_modules", ".git", "dist", "build", "out", ".next", ".turbo",
   "coverage", "__pycache__", ".venv", "venv", "vendor", "target", ".idea",
+  // agent tooling: an installed copy of this skill must not scan itself
+  ".opencode", ".claude", ".codex", ".agents",
 ]);
 const MAX_FILE_BYTES = 512 * 1024;
 // How far params may drift from their model id, and how far an inline prompt
@@ -125,16 +135,11 @@ function nextPromptVersion(root, key) {
  */
 function processPrompt(raw, { fString, formatAfter }) {
   const vars = {};
+  const taken = new Set();
   let interpolated = false;
   const varName = (expr) => {
-    const noStrings = expr.replace(/(["'])(?:\\.|(?!\1)[\s\S])*\1/g, "");
-    const ids = noStrings.match(/[A-Za-z_][\w]*/g);
-    const base = (ids ? ids[ids.length - 1] : "var")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "_")
-      .replace(/^_+|_+$/g, "") || "var";
-    let name = base;
-    for (let n = 2; name in vars; n++) name = `${base}_${n}`;
+    const name = deriveVarName(expr, taken);
+    taken.add(name);
     return name;
   };
   // JS/TS template literals: ${expr} (escaped \$ is not interpolation)
@@ -318,29 +323,55 @@ function main() {
 
   let files = 0;
   const found = [];
+  const fileTextPairs = [];
   for (const file of walk(root)) {
     if (!EXTENSIONS.has(extname(file))) continue;
     files++;
     const r = scanFile(root, file, minPromptChars);
     if (r) found.push(r);
+    try {
+      fileTextPairs.push([file, readFileSync(file, "utf8")]);
+    } catch { /* unreadable files are skipped above too */ }
   }
   found.sort((a, b) => a.rel.localeCompare(b.rel));
 
+  // LLM wrapper pass: resolve wrapper call sites (alias models, composed prompts)
+  const relOf = (abs) => relative(root, abs).split("\\").join("/");
+  const { sites: wrapperSites, unresolved, wrapperFiles } = findWrapperSites(fileTextPairs, relOf);
+  for (const { rel, site } of wrapperSites) {
+    let entry = found.find((f) => f.rel === rel);
+    if (!entry) {
+      entry = { rel, sites: [] };
+      found.push(entry);
+      found.sort((a, b) => a.rel.localeCompare(b.rel));
+    }
+    const dupe = entry.sites.some(
+      (s) =>
+        Math.abs(s.line - site.line) <= 1 ||
+        (s.model === site.model && s.prompt && site.prompt && s.prompt.raw === site.prompt.raw)
+    );
+    if (!dupe) entry.sites.push(site);
+  }
+
   const usedKeys = new Set();
   const configs = [];
-  const skipped = [];
+  const skippedRaw = [];
   for (const r of found) {
     for (const site of r.sites) {
       if (!site.model || !site.prompt) {
         const entry = { file: r.rel, line: site.line, reason: site.model ? "prompt not matched" : "no model" };
         if (site.model) entry.model = site.model;
-        skipped.push(entry);
+        skippedRaw.push(entry);
         continue;
       }
       let key = slug(basename(r.rel));
       for (let n = 2; usedKeys.has(key); n++) key = `${slug(basename(r.rel))}_${n}`;
       usedKeys.add(key);
       const processed = processPrompt(site.prompt.raw, site.prompt);
+      if (site.prompt.preVars && Object.keys(site.prompt.preVars).length > 0) {
+        processed.interpolated = true;
+        processed.vars = { ...site.prompt.preVars, ...processed.vars };
+      }
       const version = nextPromptVersion(root, key);
       if (write) {
         const dir2 = join(root, "prompts", key);
@@ -353,6 +384,7 @@ function main() {
         file: r.rel,
         line: site.line,
         model: site.model,
+        ...(site.modelSource ? { model_source: site.modelSource } : {}),
         params: site.params,
         prompt: {
           ref: `${key}@${version}`,
@@ -368,10 +400,16 @@ function main() {
     }
   }
 
-  const plan = JSON.stringify({ configs, skipped }, null, pretty ? 2 : 0) + "\n";
+  // Wrapper definition files are machinery, not call sites: drop their
+  // params/prompt-only "no model" noise ("prompt not matched" stays).
+  const skipped = skippedRaw.filter(
+    (s) => !(s.reason === "no model" && wrapperFiles.has(s.file))
+  );
+
+  const plan = JSON.stringify({ configs, skipped, unresolved }, null, pretty ? 2 : 0) + "\n";
   console.error(
     `inventory: scanned ${files} files, found ${configs.length} config(s), ` +
-      `${skipped.length} skipped` +
+      `${skipped.length} skipped, ${unresolved.length} unresolved` +
       (write ? ", prompts written" : " (dry run: pass --write to extract prompts)") +
       (out ? `, plan -> ${out}` : "")
   );
