@@ -26,9 +26,10 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | WS6 | Console UI (`apps/control/web`, package `reins-console`) | subagent (kimi-k3) | WS5 API (docs/control-api.md) | in progress | `apps/control` (web) |
 | WS7 | support-bot example + traffic simulator + judge | subagent (kimi-k3) | WS2 | done (32 tests) | `examples/support-bot` |
 | WS8 | Langfuse adapter (WS8a) + self-host on Fly (WS8b) | subagent (kimi-k3) | WS2 | done | `packages/sdk` adapter, `deploy/langfuse/` |
-| WS9 | knock-knock migration (skill run) + Reins wiring | subagent | WS4, WS2 | todo | PR on knock-knock |
+| WS9 | knock-knock migration: WS9a skill handles wrappers/aliases/composed prompts + measured Claude Code run (token count); WS9b Reins wiring (optional) | subagent (kimi-k3) | WS4, WS2 | in progress (WS9a) | `skills/.../examples/knock-knock-run.md`; PR on knock-knock on submission day |
 | WS10 | README, docs site, demo script, video | orchestrator + subagent | all | todo | `README.md`, `docs/` |
-| WS11 | Packaging bar (D10): GitHub Actions CI + badge, test count, live demo URL, one-command setup | subagent | WS2, WS5 | todo | `.github/workflows/`, `deploy/` |
+| WS11 | Packaging bar (D10): WS11a one-command Fly deploy (`scripts/deploy-fly.mjs`, in progress); WS11b CI + badge + test count (todo) | subagent (kimi-k3) | WS2, WS5 | in progress | `scripts/`, `docs/self-hosting.md`, `.github/workflows/` |
+| WS12 | Track 01 experiment: ai_support_bot candidate v3 vs control via experiment mode, simulated traffic, write-up | subagent | WS5 review | todo | `docs/experiment.md` |
 
 ## Review protocol
 
@@ -52,6 +53,8 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | Nov 27 | WS1 done: Flagsmith 2.295.2 live at reins-flagsmith.fly.dev (sjc, MPG Basic). Q1–Q6 answered (docs/infra.md). SPEC updated: control value uses reserved key `control`; experiments use a hidden segment (env weights don't affect them; guard completes the experiment with decision control); Feature Health works on OSS. WS4 + WS7 told. |
 | Nov 27 | WS4 re-review: 15/17 fixed; NEW HIGH cross-site prompt stealing. Round 3 sent (+ control change, `api --input` create path, live E2E). |
 | Nov 28 | WS7 delivered: 17 tests; live setup-flags idempotent (ai_support_bot repaired to `control`/`candidate`); 2-min live simulate = 586 runs, warehouse events 9 → 2353. In review (glm-5-3). Follow-ups: example test expects default variant "baseline" (SDK now "control" via WS8a) — orchestrator fixes after WS8a lands; Production state of ai_support_bot still has old JSON. |
+| Nov 28 | WS5 review: ship after fixes. HIGH: H1 approve-vs-breach lost-update race could raise exposure after a breach; H2 `resolve` could discard an unapplied rollback; H3 a stuck set_weight disabled the guard. Plus experiment-create ordering, control-arm labelling (live ai_support_bot control still "baseline"), streaming size cap, ts window, UUID ids, unknown envs. Sent back with Postgres-backed concurrency tests required. |
+| Nov 28 ~04:00 | knock-knock inspected: LLM wrapper `llmJson`, model aliases fast/strong → env defaults, array-joined templated prompts — skill would skip everything. WS9a dispatched (generalise + measured `claude -p` run on a copy). WS3 run 2 dispatched. WS11a one-command Fly deploy dispatched (proof deploy + destroy with a throwaway prefix). WS12 (Track 01 experiment) queued behind WS5 review. |
 | Nov 28 | WS8b done: self-hosted Langfuse 3.227.1 on Fly (web, worker, ClickHouse, Valkey, Tigris, MPG db), ~$43.50/mo; prompts/OTLP/scores verified live. Found self-hosted v3 rejects score arrays (Cloud requires them): orchestrator added auto-detect (array first, switch to single on that 400), test + LIVE verification against reins-langfuse (score stored). SDK 139 tests. |
 | Nov 28 | **M1 hit.** WS5 done: reins-control live (88 tests). Live proof: 5% canary → auto-rollback in 4 m 32 s on `quality 0.448 vs 0.881, threshold −0.10`, zero errors; weight 0, Flagsmith `unhealthy` tag, audit; candidate starved for the remaining 12-min run (30 runs total). D4 403 shown. In review. |
 | Nov 28 | WS6 console dispatched early against docs/control-api.md (WS5 still running its live E2E). Separate workspace package to avoid file conflicts. Note for WS5 review: stray `.e2e-rollout-id` at repo root. |
