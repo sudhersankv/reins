@@ -1,0 +1,103 @@
+# migrate-ai-config-to-flagsmith
+
+An [Agent Skill](https://agentskills.io/specification) that takes a coding agent
+through the **whole job** of moving hard-coded AI settings — system prompts,
+model ids, `temperature`/`max_tokens` and friends — out of a codebase and into
+[Flagsmith](https://flagsmith.com) feature flags, using **only the official
+Flagsmith CLI** plus `git`, `gh` and Node. No SDK dependency.
+
+What it does, end to end:
+
+1. **Inventory** — `scripts/inventory.mjs` scans JS/TS/Python for model ids
+   (`gpt-*`, `o1/o3/o4*`, `claude-*`, `gemini-*`, `llama*`, `mistral*`, `qwen*`,
+   `deepseek*`, `kimi*`, `glm*`), system prompts and model params, groups them
+   into one proposed AI config per call site, extracts prompts to
+   `prompts/<key>/1.md`, and prints a **compact JSON plan** (never prompt text).
+2. **Human approves the plan** (STOP gate).
+3. **Create in dev** — `scripts/plan-to-cli.mjs` writes one `flagsmith api`
+   POST body per config (feature disabled, control value = the AIConfigValue
+   v1, no multivariate options; see `references/convention.md`) plus the exact
+   commands to run, dev environment only, reviewable before anything runs.
+4. **Rewrite the code** — constants become flag reads with the old values kept
+   as defaults (`references/code-rewrite.md`).
+5. **Parity check** — `scripts/parity.mjs` compares `flagsmith eval ... --json`
+   output against the plan and exits non-zero unless every flag returns exactly
+   the old values.
+6. **Ship** — branch, commit, `gh pr create` with plan, parity receipt and the
+   run's token count.
+7. **Promote to production** — only after explicit human approval (STOP gate).
+
+Safety model: dev first, parity before PR, production only on explicit approval,
+and an instant kill switch (`flagsmith flag disable ai_<key>` → code defaults).
+
+## Install
+
+Copy this directory into your agent's skills path:
+
+```sh
+# Claude Code (project: .claude/skills/, user: ~/.claude/skills/)
+cp -r migrate-ai-config-to-flagsmith ~/.claude/skills/
+
+# OpenCode (project: .opencode/skills/, global: ~/.config/opencode/skills/)
+cp -r migrate-ai-config-to-flagsmith ~/.config/opencode/skills/
+
+# Codex (~/.codex/skills/)
+cp -r migrate-ai-config-to-flagsmith ~/.codex/skills/
+```
+
+Prerequisites: Node.js 18+, [Flagsmith CLI v2](https://github.com/Flagsmith/flagsmith-cli),
+`git`, and `gh` for the PR step. Self-hosted Flagsmith works via `--api-url` /
+`FLAGSMITH_API_URL` (see the Self-hosted notes in `SKILL.md`).
+
+## Try it on the fixture
+
+```sh
+cd examples/fixture-agent
+node ../../scripts/inventory.mjs . --write --out ai-migration-plan.json
+cat ai-migration-plan.json   # 2 configs: ai_triage (gpt-4o-mini), ai_answer (claude-haiku-4-5)
+node ../../scripts/plan-to-cli.mjs ai-migration-plan.json
+```
+
+## Tests
+
+```sh
+node --test "test/*.test.mjs"
+```
+
+## Demo transcript
+
+<!-- TODO(demo): paste the transcript of a full run against the live self-hosted
+Flagsmith instance (inventory → plan approval → dev create → rewrite → parity →
+PR). Recorded as part of the hackathon demo video. -->
+
+## Token count
+
+**Scripted dry run (proxy), 2026-11-27, self-hosted Flagsmith 2.295.2, CLI v2:
+14 CLI calls, 1,863 bytes of CLI stdout ≈ 466 tokens (bytes/4).** Full flow:
+4 preflight reads, 2 `api -X POST` creates, 2 `flag enable`, 2 `feature get`
+verifications, 2 `eval` parity reads, 2 `feature delete` cleanup. Every call
+used `--json --jq` with minimal fields; the parity receipt itself added 238
+bytes (`PARITY PASS 2/2`). This is the CLI-output floor for 2 configs; the real
+agent token count (below) additionally includes plan/inventory output and the
+agent's own reasoning.
+
+<!-- TODO(demo): fill in after the recorded demo run, e.g. "demo run: 41,230
+tokens (input + cache-read + output), Claude Code, claude-sonnet-4-5". -->
+
+**How to measure (Track 04 judging criterion):**
+
+1. Run the whole skill in one fresh agent session against
+   `examples/fixture-agent`, from step 0 (preflight) to step 6 (PR opened) —
+   nothing before, nothing after.
+2. Read the session's total token usage from your client's own counter:
+   - Claude Code: `/cost` (or `/context`) at the end of the session.
+   - OpenCode: the token totals shown per session, or
+     `opencode session export` / the TUI's session stats.
+   - Codex: the session's usage summary.
+3. Record **total tokens (input + cache-read + output), the client, and the
+   model** in the PR body (step 6) and replace the placeholder above.
+
+What keeps the count low: every CLI call uses `--json --jq` with minimal
+fields, `inventory.mjs` never prints prompt text (only `chars` + `sha256_8`),
+`--out` keeps the plan and generated script out of the transcript, and the
+plan file is the single source of truth (no re-scanning, no re-eval).

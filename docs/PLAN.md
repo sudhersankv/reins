@@ -21,11 +21,11 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | WS1 | Infra: Flagsmith + Postgres on Fly, verify §9 questions | subagent (kimi-k3) | — | done | `deploy/flagsmith/`, `docs/infra.md`, `.env.local` |
 | WS2 | SDK core (`packages/sdk`) | subagent (kimi-k3) | SPEC §3–4 | done (115 tests) | package + tests + `packages/sdk/README.md` |
 | WS3 | Competitor watch (recurring: v1 done Nov 27; next runs at M1, M2, and Nov 29 10:00 IST) | subagent (kimi-k3) | — | done (v1) | `docs/research/competitors.md` |
-| WS4 | Track 04 skill draft | subagent (kimi-k3) | SPEC §3, §6 | in progress | `skills/migrate-ai-config-to-flagsmith/` |
-| WS5 | Control service: collector + guard + rollout API | subagent | WS1 Q2/Q5, WS2 types | todo | `apps/control` (server) |
+| WS4 | Track 04 skill | subagent (kimi-k3) | SPEC §3, §6 | done (19 tests, live E2E pass; agent token count pending WS9) | `skills/migrate-ai-config-to-flagsmith/` |
+| WS5 | Control service: collector + guard + rollout API | subagent (kimi-k3) | WS1 Q2/Q5, WS2 types | in progress | `apps/control` (server) |
 | WS6 | Console UI | subagent | WS5 API | todo | `apps/control` (web) |
-| WS7 | support-bot example + traffic simulator + judge | subagent (kimi-k3) | WS2 | in progress | `examples/support-bot` |
-| WS8 | Langfuse adapter (+ self-host on Fly if feasible) | subagent | WS2 | todo | `packages/sdk` adapter, `deploy/langfuse/` |
+| WS7 | support-bot example + traffic simulator + judge | subagent (kimi-k3) | WS2 | in review | `examples/support-bot` |
+| WS8 | Langfuse adapter (WS8a, in review) + self-host on Fly (WS8b, in progress) | subagent (kimi-k3) | WS2 | in progress | `packages/sdk` adapter, `deploy/langfuse/` |
 | WS9 | knock-knock migration (skill run) + Reins wiring | subagent | WS4, WS2 | todo | PR on knock-knock |
 | WS10 | README, docs site, demo script, video | orchestrator + subagent | all | todo | `README.md`, `docs/` |
 | WS11 | Packaging bar (D10): GitHub Actions CI + badge, test count, live demo URL, one-command setup | subagent | WS2, WS5 | todo | `.github/workflows/`, `deploy/` |
@@ -51,6 +51,11 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | Nov 27 | WS2 fixes verified by orchestrator: 115/115 tests, typecheck clean, no control bytes. Committed. TODO: add `repository` to packages/sdk/package.json once the GitHub repo exists. |
 | Nov 27 | WS1 done: Flagsmith 2.295.2 live at reins-flagsmith.fly.dev (sjc, MPG Basic). Q1–Q6 answered (docs/infra.md). SPEC updated: control value uses reserved key `control`; experiments use a hidden segment (env weights don't affect them; guard completes the experiment with decision control); Feature Health works on OSS. WS4 + WS7 told. |
 | Nov 27 | WS4 re-review: 15/17 fixed; NEW HIGH cross-site prompt stealing. Round 3 sent (+ control change, `api --input` create path, live E2E). |
+| Nov 28 | WS7 delivered: 17 tests; live setup-flags idempotent (ai_support_bot repaired to `control`/`candidate`); 2-min live simulate = 586 runs, warehouse events 9 → 2353. In review (glm-5-3). Follow-ups: example test expects default variant "baseline" (SDK now "control" via WS8a) — orchestrator fixes after WS8a lands; Production state of ai_support_bot still has old JSON. |
+| Nov 28 | WS4 round 3 done: control/no-options convention, prompt-stealing fixed (+2 more bugs), cross-shell `flagsmith api --input` create path, live E2E on Development: 14 CLI calls, ~466 tokens of CLI output, PARITY PASS 2/2, cleaned up. 19/19 tests (verified). Committed. |
+| Nov 28 | WS8a delivered: prompts via `GET /api/public/v2/prompts`, traces via OTLP (`/api/public/otel/v1/traces`; worker says legacy ingestion API is sunset — reviewer verifying), scores via `/api/public/scores`; captureIO double-gated; default variant now `control`. 137/137 tests (verified). In review. WS8b (self-host Langfuse on Fly, 2 h timebox) dispatched to the WS1 worker. |
+| Nov 28 | WS7 review: ship after fixes (HIGH: "baseline" test vs SDK "control"; MEDIUM: live judge dead by default, latency includes judge, setup-flags re-run could undo a rollout / re-enable a killed flag, cost-blind live mode, no offline switch). Sent back with 11 fixes. Reviewer accidentally sent 36 mock events to Development (harmless). |
+| Nov 28 01:40 | Server restart cancelled WS4 r3, WS7, WS8a; state checked (no partial live changes except WS7's ai_support_bot) and all three resumed. WS5 control service dispatched (incl. Fly deploy + live rollback proof on `ai_guard_demo`). M0 slipping ~2 h: skill + example still in progress. |
 | Nov 27 | WS8a Langfuse adapter dispatched to the WS2 worker (prompts by version + tracing, direct REST, captureIO off by default). |
 | Nov 27 | WS4 fixes delivered: 16/16 tests (verified). Re-review by the original reviewer in progress. Open: PS 5.1 native-arg quoting of inline JSON. |
 | Nov 27 | WS4 review: ship after fixes (4 HIGH: `--value @file` not real, unkeyed variants, PS 5.1 UTF-16 crash, interpolated prompts). Sent back with 17 fixes. Ruling: SPEC §3 `prompt` stays required; prompt-less call sites listed as skipped. |
