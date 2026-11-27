@@ -230,6 +230,11 @@ export interface RunResult {
   error?: boolean;
   /** Quality score 0..1. */
   score?: number;
+  /**
+   * Measured LLM latency in ms. Overrides the `startRun()` → `end()` timer, so work done after
+   * the LLM call (for example an LLM judge) does not count towards the latency guardrail.
+   */
+  latencyMs?: number;
   /** Raw LLM input (text or messages). Forwarded to trace hooks only when `captureIO` is on. */
   input?: unknown;
   /** Raw LLM output text. Forwarded to trace hooks only when `captureIO` is on. */

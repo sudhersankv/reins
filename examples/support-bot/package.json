@@ -1,0 +1,30 @@
+{
+  "name": "support-bot-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Smallest realistic Reins app: an Acme Cloud support bot whose prompt+model are a Flagsmith multivariate flag, with a traffic simulator and a judge.",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "prechat": "pnpm --filter reins build",
+    "chat": "node --env-file-if-exists=../../.env.local --import tsx src/chat.ts",
+    "presimulate": "pnpm --filter reins build",
+    "simulate": "node --env-file-if-exists=../../.env.local --import tsx src/simulate.ts",
+    "presetup-flags": "pnpm --filter reins build",
+    "setup-flags": "node --env-file-if-exists=../../.env.local --import tsx src/setup-flags.ts",
+    "pretest": "pnpm --filter reins build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "reins": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

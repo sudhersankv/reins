@@ -1,0 +1,184 @@
+[
+  {
+    "id": "free-tier",
+    "question": "What does the Free tier include?",
+    "answer": "The Free tier includes 3 projects, 2 team seats, 1 GB of storage and 100,000 API requests per month. It is free forever and does not require a credit card.",
+    "keyFacts": ["3 projects", "2 team seats", "1 GB of storage", "100,000 API requests per month"],
+    "keywords": "free plan pricing cost tier limits trial"
+  },
+  {
+    "id": "pro-pricing",
+    "question": "How much does the Pro plan cost?",
+    "answer": "Pro costs $24 per seat per month billed monthly, or $240 per seat per year billed annually (two months free). Every paid seat includes unlimited projects.",
+    "keyFacts": ["$24 per seat per month", "$240 per seat per year", "unlimited projects"],
+    "keywords": "pro price pricing cost seat plan"
+  },
+  {
+    "id": "uptime-sla",
+    "question": "What uptime SLA does Acme Cloud offer?",
+    "answer": "Pro and Enterprise plans carry a 99.95% monthly uptime SLA. If we miss it you get service credits: 10% for uptime below 99.95%, 25% below 99.5% and 50% below 99.0%.",
+    "keyFacts": ["99.95% monthly uptime SLA", "10% for uptime below 99.95%", "25% below 99.5%", "50% below 99.0%"],
+    "keywords": "sla uptime availability credits downtime guarantee"
+  },
+  {
+    "id": "support-channels",
+    "question": "How do I get support?",
+    "answer": "Free tier uses the community forum on a best-effort basis. Pro gets email support with a 24-hour response time. Enterprise gets a 1-hour response for critical issues plus 24/7 phone support.",
+    "keyFacts": ["community forum", "24-hour response time", "1-hour response for critical issues", "24/7 phone support"],
+    "keywords": "support help contact email phone response"
+  },
+  {
+    "id": "regions",
+    "question": "Which regions can I deploy to?",
+    "answer": "You can deploy to us-east-1 (N. Virginia), eu-west-1 (Ireland) and ap-southeast-2 (Sydney). Enterprise customers can pin data residency to a single region.",
+    "keyFacts": ["us-east-1 (N. Virginia)", "eu-west-1 (Ireland)", "ap-southeast-2 (Sydney)", "pin data residency"],
+    "keywords": "region regions deploy location data residency"
+  },
+  {
+    "id": "backups",
+    "question": "How do backups work?",
+    "answer": "Databases are snapshotted automatically every 6 hours. Snapshots are retained for 7 days on Pro and 30 days on Enterprise. Enterprise also gets point-in-time restore to any minute in the last 7 days.",
+    "keyFacts": ["every 6 hours", "7 days on Pro", "30 days on Enterprise", "point-in-time restore to any minute in the last 7 days"],
+    "keywords": "backup backups snapshot restore recovery pitr"
+  },
+  {
+    "id": "sso",
+    "question": "Does Acme Cloud support SSO?",
+    "answer": "Yes. Enterprise plans include SAML 2.0 and OIDC single sign-on with Okta, Entra ID and Google Workspace. Google and GitHub OAuth login is available on every plan, including Free.",
+    "keyFacts": ["SAML 2.0 and OIDC", "Enterprise plans", "Google and GitHub OAuth", "every plan"],
+    "keywords": "sso single sign-on saml oidc oauth okta login"
+  },
+  {
+    "id": "mfa",
+    "question": "Can I enforce multi-factor authentication?",
+    "answer": "Yes. Acme Cloud supports TOTP authenticator apps and WebAuthn passkeys. On Pro and Enterprise, team owners can enforce MFA for every member of the team.",
+    "keyFacts": ["TOTP authenticator apps", "WebAuthn passkeys", "enforce MFA for every member"],
+    "keywords": "mfa 2fa two-factor authentication security totp passkey"
+  },
+  {
+    "id": "rate-limits",
+    "question": "What are the API rate limits?",
+    "answer": "The API allows 600 requests per minute per token on Pro and 60 requests per minute on Free. Check the X-RateLimit-Remaining response header; when you exceed the limit you get HTTP 429 with a Retry-After header.",
+    "keyFacts": ["600 requests per minute", "60 requests per minute", "X-RateLimit-Remaining", "HTTP 429"],
+    "keywords": "rate limit throttle api requests 429 quota"
+  },
+  {
+    "id": "webhooks",
+    "question": "How do webhook retries work?",
+    "answer": "Failed webhook deliveries are retried 7 times over 24 hours with exponential backoff. Every delivery is signed with an X-Acme-Signature header using HMAC-SHA256 so you can verify it.",
+    "keyFacts": ["retried 7 times", "24 hours", "exponential backoff", "X-Acme-Signature", "HMAC-SHA256"],
+    "keywords": "webhook webhooks retry signature verify delivery"
+  },
+  {
+    "id": "custom-domains",
+    "question": "Can I use my own custom domain?",
+    "answer": "Yes, Pro supports up to 10 custom domains per project. SSL certificates are provisioned automatically via Let's Encrypt and usually issue in about 5 minutes after DNS points at us.",
+    "keyFacts": ["10 custom domains per project", "Let's Encrypt", "about 5 minutes"],
+    "keywords": "domain domains dns ssl certificate https custom"
+  },
+  {
+    "id": "scaling",
+    "question": "How does autoscaling work?",
+    "answer": "Services autoscale from 0 to 64 instances based on CPU and request concurrency. Scale-to-zero is available on all plans, so idle services cost nothing.",
+    "keyFacts": ["0 to 64 instances", "CPU and request concurrency", "Scale-to-zero", "all plans"],
+    "keywords": "autoscaling scaling scale instances concurrency zero"
+  },
+  {
+    "id": "databases",
+    "question": "Which databases does Acme Cloud offer?",
+    "answer": "We offer managed Postgres 16 and Valkey (a Redis-compatible cache). Postgres storage scales from 1 GB to 2 TB, and every database gets daily backups plus the snapshot schedule.",
+    "keyFacts": ["Postgres 16", "Valkey", "Redis-compatible", "1 GB to 2 TB"],
+    "keywords": "database postgres redis valkey cache storage sql"
+  },
+  {
+    "id": "migration",
+    "question": "Can you help me migrate from another provider?",
+    "answer": "Yes. The migration assistant is free on all plans. For Postgres we use logical replication, which gives a zero-downtime cutover — your old database stays writable until you flip the connection string.",
+    "keyFacts": ["migration assistant is free", "logical replication", "zero-downtime cutover"],
+    "keywords": "migrate migration move transfer import heroku railway"
+  },
+  {
+    "id": "refunds",
+    "question": "What is the refund policy?",
+    "answer": "Your first payment is covered by a 30-day money-back guarantee, no questions asked. After that, unused service credits never expire and can be applied to any future invoice.",
+    "keyFacts": ["30-day money-back guarantee", "first payment", "service credits never expire"],
+    "keywords": "refund refunds money-back cancel credits billing"
+  },
+  {
+    "id": "team-seats",
+    "question": "How many team members can I have?",
+    "answer": "Free includes 2 team seats. Pro has unlimited seats at the per-seat price. Enterprise adds role-based access control with admin, developer and read-only roles.",
+    "keyFacts": ["2 team seats", "unlimited seats", "role-based access control", "admin, developer and read-only roles"],
+    "keywords": "team members seats users roles rbac permissions"
+  },
+  {
+    "id": "audit-logs",
+    "question": "How long are audit logs kept?",
+    "answer": "Audit logs are retained for 90 days on Pro and 13 months on Enterprise. Enterprise can also stream audit events to their own S3 bucket for long-term archival.",
+    "keyFacts": ["90 days on Pro", "13 months on Enterprise", "stream audit events to their own S3 bucket"],
+    "keywords": "audit logs compliance history retention export"
+  },
+  {
+    "id": "status-page",
+    "question": "Where can I check platform status?",
+    "answer": "Our public status page is status.acmecloud.example, refreshed every 5 minutes. We publish a full historical uptime report there at the end of every month.",
+    "keyFacts": ["status.acmecloud.example", "every 5 minutes", "historical uptime report", "every month"],
+    "keywords": "status outage incident downtime uptime page"
+  },
+  {
+    "id": "cli",
+    "question": "Is there a command-line tool?",
+    "answer": "Yes, install it with npm install -g @acme/cli. Run acme login to authenticate with a device-code OAuth flow — no API keys needed to get started.",
+    "keyFacts": ["npm install -g @acme/cli", "acme login", "device-code OAuth flow"],
+    "keywords": "cli command line terminal install tool"
+  },
+  {
+    "id": "terraform",
+    "question": "Do you have a Terraform provider?",
+    "answer": "Yes, the official provider is acmecloud/acme on the Terraform Registry. It covers every resource type, and we require provider version 2.4 or newer for the current API.",
+    "keyFacts": ["acmecloud/acme", "Terraform Registry", "every resource type", "version 2.4 or newer"],
+    "keywords": "terraform iac infrastructure provider opentofu"
+  },
+  {
+    "id": "security",
+    "question": "What security certifications do you hold?",
+    "answer": "Acme Cloud is SOC 2 Type II and ISO 27001 certified. We sign GDPR data processing agreements on request and run independent penetration tests twice a year.",
+    "keyFacts": ["SOC 2 Type II", "ISO 27001", "GDPR data processing agreements", "twice a year"],
+    "keywords": "security compliance soc2 iso gdpr certification pentest"
+  },
+  {
+    "id": "incident-response",
+    "question": "How fast do you respond to incidents?",
+    "answer": "SEV-1 incidents are acknowledged within 15 minutes on Enterprise, with a public status update every 30 minutes until resolution. Postmortems are published within 5 business days.",
+    "keyFacts": ["acknowledged within 15 minutes", "status update every 30 minutes", "Postmortems are published within 5 business days"],
+    "keywords": "incident sev outage response postmortem resolution"
+  },
+  {
+    "id": "egress",
+    "question": "How much does bandwidth cost?",
+    "answer": "Pro includes 100 GB of egress per month for free. Beyond that, bandwidth costs $0.05 per GB. There are no charges for ingress at all.",
+    "keyFacts": ["100 GB of egress per month", "$0.05 per GB", "no charges for ingress"],
+    "keywords": "bandwidth egress traffic network transfer cost"
+  },
+  {
+    "id": "preview-environments",
+    "question": "Do you support preview environments?",
+    "answer": "Every git branch gets its own preview environment on Pro, with no limit on the number. Preview environments sleep after 30 minutes of inactivity and wake in under 2 seconds.",
+    "keyFacts": ["Every git branch", "no limit", "sleep after 30 minutes", "under 2 seconds"],
+    "keywords": "preview environments branch staging ephemeral pr"
+  },
+  {
+    "id": "log-retention",
+    "question": "How long are application logs retained?",
+    "answer": "Application logs are kept for 7 days on Free, 30 days on Pro and 1 year on Enterprise. You can also drain logs to Datadog or Splunk on any paid plan.",
+    "keyFacts": ["7 days on Free", "30 days on Pro", "1 year on Enterprise", "Datadog or Splunk"],
+    "keywords": "logs logging retention drain datadog splunk observability"
+  },
+  {
+    "id": "cold-starts",
+    "question": "How bad are cold starts?",
+    "answer": "For Node.js services the median cold start is 180 ms and the p95 is 600 ms. Services that stay above one instance never cold start at all.",
+    "keyFacts": ["median cold start is 180 ms", "p95 is 600 ms", "never cold start"],
+    "keywords": "cold start serverless latency performance warm"
+  }
+]

@@ -79,6 +79,23 @@ describe("run.end()", () => {
     expect(names).toEqual(["ai_support_bot__latency_ms"]);
   });
 
+  it("uses an explicit latencyMs instead of the run timer, and ignores invalid overrides", async () => {
+    const records: RunRecord[] = [];
+    const { reins, eventSink } = setup({ onRun: (r) => records.push(r) });
+    const cfg = await getCfg(reins);
+
+    await cfg.startRun().end({ latencyMs: 1234.4 });
+    await cfg.startRun().end({ latencyMs: -5 });
+
+    const latencies = eventSink.metrics
+      .filter((m) => m.name === "ai_support_bot__latency_ms")
+      .map((m) => Number(m.value));
+    expect(latencies[0]).toBe(1234);
+    expect(latencies[1]).toBeGreaterThanOrEqual(0);
+    expect(latencies[1]).toBeLessThan(1000);
+    expect(records[0]!.latency_ms).toBe(1234);
+  });
+
   it("emits no error event when error is false", async () => {
     const { reins, eventSink } = setup();
     const cfg = await getCfg(reins);

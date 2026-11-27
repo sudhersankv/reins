@@ -289,7 +289,11 @@ class ReinsImpl implements Reins {
         }
         ended = true;
         try {
-          const latencyMs = Math.max(0, Math.round(performance.now() - start));
+          const override = result.latencyMs;
+          const latencyMs =
+            typeof override === "number" && Number.isFinite(override) && override >= 0
+              ? Math.round(override)
+              : Math.max(0, Math.round(performance.now() - start));
           this.emitRunMetrics(cfg, internals, latencyMs, result);
           const record = this.buildRunRecord(cfg, internals, runId, latencyMs, result);
           this.deps.collector?.push(record);
