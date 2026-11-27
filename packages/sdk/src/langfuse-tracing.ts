@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { BatchSender, errMessage, linkSignals, type SendOutcome } from "./batch.js";
 import { ReinsError } from "./errors.js";
 import { langfuseAuthHeader, langfuseBaseUrl, type LangfuseConnection } from "./langfuse.js";
+import { defaultLogger } from "./logger.js";
 import { VERSION } from "./version.js";
 import type { AIConfig, Logger, RunIO } from "./types.js";
 import type { RunRecord } from "./wire.js";
@@ -198,7 +199,7 @@ export function langfuseTracing(opts: LangfuseTracingOptions): LangfuseTracing {
   const base = langfuseBaseUrl(opts.baseUrl);
   const auth = langfuseAuthHeader(opts);
   const fetchImpl = opts.fetch ?? fetch;
-  const logger = opts.logger ?? console;
+  const logger = opts.logger ?? defaultLogger();
   const timeoutMs = opts.requestTimeoutMs ?? 10_000;
   let unauthorised = false;
   // Langfuse Cloud's current API takes an array of scores; self-hosted v3 (verified on 3.227.1)

@@ -84,6 +84,35 @@ describe("mock LLM", () => {
     expect(scoreSum / total).toBeLessThan(0.5);
   });
 
+  it("concise grounded mode (prompt v3) keeps key facts with fewer output tokens", async () => {
+    const faq = await loadFaq();
+    const llm = createMockLlm(OPTS);
+    let conciseScoreSum = 0;
+    let conciseOut = 0;
+    let fullOut = 0;
+    for (const entry of faq) {
+      const context = formatContext([{ entry, score: 5 }]);
+      const q = `Customer question: ${entry.question}`;
+      const full = await llm.chat(
+        requestFor(`You are the Acme Cloud support assistant.\n\n${context}\n\n${q}`, "acme/cloud-large"),
+      );
+      const concise = await llm.chat(
+        requestFor(
+          `You are the Acme Cloud support assistant. Answer concisely in at most 3 sentences.\n\n${context}\n\n${q}`,
+          "acme/cloud-large",
+        ),
+      );
+      expect(concise.debug?.mode).toBe("grounded");
+      conciseScoreSum += keyFactCoverage(concise.text, entry.keyFacts);
+      conciseOut += concise.outputTokens;
+      fullOut += full.outputTokens;
+    }
+    // Quality ≈ control (full mode scores exactly 1), slightly lower is fine.
+    expect(conciseScoreSum / faq.length).toBeGreaterThan(0.9);
+    // …while using meaningfully fewer output tokens.
+    expect(conciseOut).toBeLessThan(fullOut * 0.9);
+  });
+
   it("models the price gap: small model costs ~20x less per run", async () => {
     const prompt = "You are the Acme Cloud support bot.\n\nCustomer question: What does the Free tier include?";
     const llm = createMockLlm(OPTS);

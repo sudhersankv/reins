@@ -45,15 +45,24 @@ export function createBot(deps: BotDeps): Bot {
   return {
     async answer({ question, identity, sessionId }): Promise<AnswerResult> {
       const faq = await faqPromise;
-      const hits = retrieve(question, faq, 3);
-      const context = formatContext(hits);
-      const reference = hits[0]?.entry.answer ?? "";
-      const keyFacts = hits[0]?.entry.keyFacts ?? [];
 
       const cfg = await deps.reins.get("support_bot", {
         identity,
         ...(sessionId !== undefined ? { sessionId } : {}),
       });
+
+      // The AI config's params can tune retrieval: context_k shrinks the KB window
+      // (the concise variant's cost lever). Default 3.
+      const params = cfg.params as { temperature?: number; max_tokens?: number; context_k?: number };
+      const contextK =
+        typeof params.context_k === "number" && params.context_k >= 1
+          ? Math.floor(params.context_k)
+          : 3;
+      const hits = retrieve(question, faq, contextK);
+      const context = formatContext(hits);
+      const reference = hits[0]?.entry.answer ?? "";
+      const keyFacts = hits[0]?.entry.keyFacts ?? [];
+
       const run = cfg.startRun();
       const started = performance.now();
 
@@ -65,7 +74,6 @@ export function createBot(deps: BotDeps): Bot {
         throw err; // programmer error: a template variable we didn't pass
       }
 
-      const params = cfg.params as { temperature?: number; max_tokens?: number };
       try {
         // Latency is measured around the LLM call ONLY: the judge (which is a second LLM
         // call in live mode) must not pollute the p95 guardrail signal.

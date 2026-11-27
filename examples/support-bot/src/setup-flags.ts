@@ -27,14 +27,19 @@
  */
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
-import { candidateValue, controlValue } from "./variants.js";
+import { candidateValue, conciseValue, controlValue } from "./variants.js";
 
 const FEATURE_NAME = "ai_support_bot";
 const TAG_LABEL = "ai-config";
 const SAFE_ENVIRONMENT = "Development";
 
 const controlJson = JSON.stringify(controlValue());
-const candidateJson = JSON.stringify(candidateValue());
+
+/** Options the setup guarantees exist (weight 0). `candidate` is never reset — only created/updated. */
+const DESIRED_OPTIONS: Array<{ key: string; json: string }> = [
+  { key: "candidate", json: JSON.stringify(candidateValue()) },
+  { key: "concise", json: JSON.stringify(conciseValue()) },
+];
 
 const adminKey = process.env.FLAGSMITH_ADMIN_API_KEY ?? "";
 const projectId = process.env.FLAGSMITH_PROJECT_ID ?? "";
@@ -49,6 +54,17 @@ const apiUrl = (process.env.FLAGSMITH_API_URL ?? "http://localhost:8000/api/v1/"
 // Pure planning (exported for tests) — decides every change before any call.
 // ---------------------------------------------------------------------------
 
+export interface DesiredOption {
+  key: string;
+  json: string;
+}
+
+export interface ExistingOption {
+  id: number;
+  key?: string | null;
+  string_value?: string | null;
+}
+
 export interface PlanInput {
   /** Name of the environment the api key resolves to (fetched from the API). */
   envName: string;
@@ -56,15 +72,28 @@ export interface PlanInput {
   allowedEnvName?: string | undefined;
   featureExists: boolean;
   initialValue?: string | null | undefined;
-  option?: { key?: string | null; string_value?: string | null } | undefined;
+  desiredOptions: DesiredOption[];
+  /** Options currently on the feature (matched to desired ones by `key`). */
+  existingOptions: ExistingOption[];
   /** Development feature state, when the feature exists in this environment. */
   featureState?:
     | {
         feature_state_value?: unknown;
-        /** Current candidate weight, or undefined when no mv value row exists. */
-        candidateWeight: number | undefined;
+        /** optionId → current percentage allocation. */
+        weights: Array<{ optionId: number; allocation: number }>;
       }
     | undefined;
+}
+
+export interface OptionPlan {
+  key: string;
+  action: "create" | "update" | "none";
+  /** Existing option id when action is "update". */
+  optionId?: number;
+  /** Create a 0%-weight mv value row in the environment state (row missing). */
+  pinWeight: boolean;
+  /** Human note when a non-zero weight is deliberately left alone. */
+  weightNote?: string;
 }
 
 export interface SetupPlan {
@@ -73,12 +102,8 @@ export interface SetupPlan {
   createFeature: boolean;
   /** The project-level initial_value is stale (create-time-only field; note only). */
   staleInitialValueNote: boolean;
-  createOption: boolean;
-  updateOption: boolean;
+  optionPlans: OptionPlan[];
   repairControlValue: boolean;
-  pinWeight: boolean;
-  /** Human note about the weight decision (e.g. rollout in progress). */
-  weightNote?: string;
   /** Human note about the feature state (e.g. none found). */
   stateNote?: string;
 }
@@ -87,10 +112,8 @@ export function planSetup(input: PlanInput): SetupPlan {
   const plan: SetupPlan = {
     createFeature: !input.featureExists,
     staleInitialValueNote: false,
-    createOption: false,
-    updateOption: false,
+    optionPlans: [],
     repairControlValue: false,
-    pinWeight: false,
   };
 
   // Environment guard: only Development unless explicitly consented with --env <name>.
@@ -109,18 +132,40 @@ export function planSetup(input: PlanInput): SetupPlan {
   }
 
   if (!input.featureExists) {
-    // Creation sets the control value and the option (weight 0) in one go; environment
-    // default states are auto-created from these defaults.
-    plan.createOption = true;
+    // Creation sets the control value; options are created afterwards at weight 0 and
+    // environment default states are auto-created from these defaults.
+    plan.optionPlans = input.desiredOptions.map((o) => ({
+      key: o.key,
+      action: "create",
+      pinWeight: false,
+    }));
     return plan;
   }
 
   plan.staleInitialValueNote = input.initialValue !== controlJson;
 
-  if (!input.option) {
-    plan.createOption = true;
-  } else if (input.option.key !== "candidate" || input.option.string_value !== candidateJson) {
-    plan.updateOption = true;
+  for (const desired of input.desiredOptions) {
+    const existing = input.existingOptions.find((o) => o.key === desired.key);
+    if (!existing) {
+      plan.optionPlans.push({ key: desired.key, action: "create", pinWeight: true });
+      continue;
+    }
+    const optionPlan: OptionPlan = { key: desired.key, action: "none", pinWeight: false };
+    if (existing.string_value !== desired.json) {
+      optionPlan.action = "update";
+      optionPlan.optionId = existing.id;
+    }
+    if (input.featureState) {
+      const weight = input.featureState.weights.find((w) => w.optionId === existing.id)
+        ?.allocation;
+      if (weight === undefined) {
+        optionPlan.pinWeight = true; // no row yet: create it at 0
+      } else if (weight !== 0) {
+        optionPlan.weightNote =
+          `${desired.key} weight is ${weight}% (a rollout may be in progress) — leaving weights alone`;
+      }
+    }
+    plan.optionPlans.push(optionPlan);
   }
 
   if (!input.featureState) {
@@ -129,16 +174,6 @@ export function planSetup(input: PlanInput): SetupPlan {
   }
 
   plan.repairControlValue = input.featureState.feature_state_value !== controlJson;
-
-  const weight = input.featureState.candidateWeight;
-  if (weight === undefined) {
-    plan.pinWeight = true; // no row yet: create it at 0
-  } else if (weight === 0) {
-    // already pinned
-  } else {
-    plan.weightNote =
-      `candidate weight is ${weight}% (a rollout may be in progress) — leaving weights alone`;
-  }
   return plan;
 }
 
@@ -274,14 +309,13 @@ async function main(): Promise<void> {
   // Observe current state.
   const features = await apiList<Feature>(`projects/${projectId}/features/?search=${FEATURE_NAME}`);
   const feature = features.find((f) => f.name === FEATURE_NAME);
-  let option: MvOption | undefined;
+  let existingOptions: MvOption[] = [];
   let featureState: PlanInput["featureState"];
   let featureStateId: number | undefined;
   let featureStateRows: FeatureStateValue[] = [];
 
   if (feature) {
-    const options = await apiList<MvOption>(`projects/${projectId}/features/${feature.id}/mv-options/`);
-    option = options.find((o) => o.key === "candidate") ?? options[0];
+    existingOptions = await apiList<MvOption>(`projects/${projectId}/features/${feature.id}/mv-options/`);
     const states = await apiList<{ id: number }>(
       `environments/${environmentKey}/featurestates/?feature_name=${FEATURE_NAME}`,
     );
@@ -293,14 +327,12 @@ async function main(): Promise<void> {
         multivariate_feature_state_values?: FeatureStateValue[];
       }>("GET", `environments/${environmentKey}/featurestates/${state.id}/`);
       featureStateRows = detail.multivariate_feature_state_values ?? [];
-      const candidateOptionId = option?.id;
       featureState = {
         feature_state_value: detail.feature_state_value,
-        candidateWeight:
-          candidateOptionId !== undefined
-            ? featureStateRows.find((v) => v.multivariate_feature_option === candidateOptionId)
-                ?.percentage_allocation
-            : undefined,
+        weights: featureStateRows.map((row) => ({
+          optionId: row.multivariate_feature_option,
+          allocation: row.percentage_allocation,
+        })),
       };
     }
   }
@@ -310,7 +342,8 @@ async function main(): Promise<void> {
     allowedEnvName,
     featureExists: feature !== undefined,
     initialValue: feature?.initial_value,
-    option,
+    desiredOptions: DESIRED_OPTIONS,
+    existingOptions,
     featureState,
   });
 
@@ -331,7 +364,7 @@ async function main(): Promise<void> {
       initial_value: controlJson,
       description:
         "Reins AI config for the support bot example. Values are AIConfigValue v1 JSON (SPEC §3); " +
-        "the control value is the grounded default, the 'candidate' option starts at weight 0.",
+        "the control value is the grounded default, the variant options start at weight 0.",
       ...(tagId !== null ? { tags: [tagId] } : {}),
     });
     console.log(`created feature ${FEATURE_NAME} (id ${resolvedFeature.id})`);
@@ -346,72 +379,111 @@ async function main(): Promise<void> {
   }
   const featureId = (resolvedFeature as Feature).id;
 
-  let resolvedOption = option;
-  if (plan.createOption) {
-    resolvedOption = await api<MvOption>("POST", `projects/${projectId}/features/${featureId}/mv-options/`, {
-      feature: featureId,
-      type: "unicode",
-      string_value: candidateJson,
-      default_percentage_allocation: 0,
-      key: "candidate",
-    });
-    console.log(`created candidate option (id ${resolvedOption.id}, key "candidate", weight 0)`);
-  } else if (plan.updateOption && resolvedOption) {
-    // PATCH 500s on this endpoint (gotcha #2) — PUT the full body instead.
-    await api("PUT", `projects/${projectId}/features/${featureId}/mv-options/${resolvedOption.id}/`, {
-      type: "unicode",
-      feature: featureId,
-      string_value: candidateJson,
-      default_percentage_allocation: resolvedOption.default_percentage_allocation ?? 0,
-      key: "candidate",
-    });
-    console.log(`candidate option (id ${resolvedOption.id}) value/key refreshed`);
-  } else if (resolvedOption) {
-    console.log(`candidate option already present (id ${resolvedOption.id}) — unchanged`);
+  // Options: create/update per plan, preserving existing default weights.
+  const resolvedOptionIds = new Map<string, number>();
+  for (const optionPlan of plan.optionPlans) {
+    const desired = DESIRED_OPTIONS.find((o) => o.key === optionPlan.key) as {
+      key: string;
+      json: string;
+    };
+    if (optionPlan.action === "create") {
+      const created = await api<MvOption>(
+        "POST",
+        `projects/${projectId}/features/${featureId}/mv-options/`,
+        {
+          feature: featureId,
+          type: "unicode",
+          string_value: desired.json,
+          default_percentage_allocation: 0,
+          key: desired.key,
+        },
+      );
+      resolvedOptionIds.set(desired.key, created.id);
+      console.log(`created ${desired.key} option (id ${created.id}, key "${desired.key}", weight 0)`);
+    } else {
+      const optionId =
+        optionPlan.optionId ?? existingOptions.find((o) => o.key === desired.key)?.id;
+      if (optionId === undefined) continue;
+      resolvedOptionIds.set(desired.key, optionId);
+      if (optionPlan.action === "update") {
+        const current = existingOptions.find((o) => o.id === optionId);
+        // PATCH 500s on this endpoint (gotcha #2) — PUT the full body instead.
+        await api("PUT", `projects/${projectId}/features/${featureId}/mv-options/${optionId}/`, {
+          type: "unicode",
+          feature: featureId,
+          string_value: desired.json,
+          default_percentage_allocation: current?.default_percentage_allocation ?? 0,
+          key: desired.key,
+        });
+        console.log(`${desired.key} option (id ${optionId}) value refreshed`);
+      } else {
+        console.log(`${desired.key} option already present (id ${optionId}) — unchanged`);
+      }
+    }
+    if (optionPlan.weightNote) {
+      console.log(`note: ${optionPlan.weightNote}`);
+    }
   }
 
   if (plan.stateNote) {
     console.log(`note: ${plan.stateNote}`);
   }
-  if (plan.weightNote) {
-    console.log(`note: ${plan.weightNote}`);
-  }
 
-  if ((plan.repairControlValue || plan.pinWeight) && featureStateId !== undefined) {
-    await api("PUT", `environments/${environmentKey}/featurestates/${featureStateId}/`, {
-      feature: featureId,
-      // `enabled` intentionally omitted: never flip an existing feature's enabled state.
-      ...(plan.repairControlValue ? { feature_state_value: controlJson } : {}),
-      ...(plan.pinWeight && resolvedOption
-        ? {
-            multivariate_feature_state_values: [
-              // Existing rows keep their ids and allocations (omitting a row would delete it;
-              // including a row without its id tries to create a duplicate — gotcha #5).
-              ...featureStateRows.map((row) => ({
-                id: row.id,
-                multivariate_feature_option: row.multivariate_feature_option,
-                percentage_allocation: row.percentage_allocation,
-              })),
-              { multivariate_feature_option: resolvedOption.id, percentage_allocation: 0 },
-            ],
-          }
-        : {}),
-    });
-    console.log(
-      `environment feature state ${featureStateId}: ${[
-        plan.repairControlValue ? "control value refreshed" : "",
-        plan.pinWeight ? "candidate weight pinned to 0%" : "",
-      ]
-        .filter(Boolean)
-        .join(", ")}`,
+  // Environment state: repair the control value and add missing 0%-weight rows.
+  // Re-read rows because option creation may have auto-created them since we planned.
+  const pinKeys = plan.optionPlans.filter((o) => o.pinWeight).map((o) => o.key);
+  if ((plan.repairControlValue || pinKeys.length > 0) && featureStateId !== undefined) {
+    const fresh = await api<{ multivariate_feature_state_values?: FeatureStateValue[] }>(
+      "GET",
+      `environments/${environmentKey}/featurestates/${featureStateId}/`,
     );
-  } else if (featureStateId !== undefined && !plan.weightNote && !plan.stateNote) {
-    console.log(`environment feature state ${featureStateId}: control value and 0% weight already correct`);
+    const freshRows = fresh.multivariate_feature_state_values ?? [];
+    const rowsToAdd = pinKeys
+      .map((key) => resolvedOptionIds.get(key) as number)
+      .filter((optionId) => !freshRows.some((r) => r.multivariate_feature_option === optionId));
+    if (plan.repairControlValue || rowsToAdd.length > 0) {
+      await api("PUT", `environments/${environmentKey}/featurestates/${featureStateId}/`, {
+        feature: featureId,
+        // `enabled` intentionally omitted: never flip an existing feature's enabled state.
+        ...(plan.repairControlValue ? { feature_state_value: controlJson } : {}),
+        ...(rowsToAdd.length > 0
+          ? {
+              multivariate_feature_state_values: [
+                // Existing rows keep their ids and allocations (omitting a row would delete it;
+                // including a row without its id tries to create a duplicate — gotcha #5).
+                ...freshRows.map((row) => ({
+                  id: row.id,
+                  multivariate_feature_option: row.multivariate_feature_option,
+                  percentage_allocation: row.percentage_allocation,
+                })),
+                ...rowsToAdd.map((optionId) => ({
+                  multivariate_feature_option: optionId,
+                  percentage_allocation: 0,
+                })),
+              ],
+            }
+          : {}),
+      });
+      console.log(
+        `environment feature state ${featureStateId}: ${[
+          plan.repairControlValue ? "control value refreshed" : "",
+          rowsToAdd.length > 0 ? `0% weight rows added for ${rowsToAdd.length} option(s)` : "",
+        ]
+          .filter(Boolean)
+          .join(", ")}`,
+      );
+    } else {
+      console.log(`environment feature state ${featureStateId}: control value and 0% weights already correct`);
+    }
+  } else if (featureStateId !== undefined && !plan.stateNote) {
+    console.log(`environment feature state ${featureStateId}: control value and 0% weights already correct`);
   }
 
   console.log("\nDone. The flag now serves:");
   console.log(`  control  → ${controlJson}`);
-  console.log(`  candidate (0%) → ${candidateJson}`);
+  for (const desired of DESIRED_OPTIONS) {
+    console.log(`  ${desired.key} (0%) → ${desired.json}`);
+  }
   console.log(
     "\nNext steps:\n" +
       "  1. pnpm --filter support-bot-example simulate   (traffic flows, all on control)\n" +

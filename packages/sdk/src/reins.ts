@@ -5,6 +5,7 @@ import { ReinsError } from "./errors.js";
 import { NullEventSink } from "./events.js";
 import { createFlagsmithBackend } from "./flagsmith.js";
 import { langfuseTracing, type LangfuseTracing } from "./langfuse-tracing.js";
+import { defaultLogger } from "./logger.js";
 import { TtlLruCache } from "./lru.js";
 import { gitPrompts, renderPrompt } from "./prompt.js";
 import { parseAIConfigValue } from "./config-value.js";
@@ -457,7 +458,7 @@ export function createReins(config: ReinsConfig): Reins {
   if (!config || typeof config !== "object") {
     throw new ReinsError("createReins(config) requires a config object");
   }
-  const logger: Logger = config.logger ?? console;
+  const logger: Logger = config.logger ?? defaultLogger();
   const defaults = config.defaults;
   if (!defaults || typeof defaults !== "object" || Object.keys(defaults).length === 0) {
     throw new ReinsError("createReins requires at least one entry in `defaults`");

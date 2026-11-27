@@ -36,9 +36,26 @@ export function candidateValue(): AIConfigValueV1 {
   };
 }
 
-export const VARIANTS = ["control", "candidate"] as const;
+/**
+ * The Track 01 experiment arm: concise but GROUNDED. Same large model and KB context as
+ * control; the prompt demands ≤3 sentences and params shrink the retrieval window
+ * (`context_k: 1`) and output budget — the cost lever being tested.
+ */
+export function conciseValue(): AIConfigValueV1 {
+  return {
+    reins: 1,
+    variant: "concise",
+    model: CONTROL_MODEL,
+    prompt: "support_bot@3",
+    params: { temperature: 0.2, max_tokens: 180, context_k: 1 },
+  };
+}
+
+export const VARIANTS = ["control", "candidate", "concise"] as const;
 export type VariantName = (typeof VARIANTS)[number];
 
 export function valueForVariant(variant: VariantName): AIConfigValueV1 {
-  return variant === "candidate" ? candidateValue() : controlValue();
+  if (variant === "candidate") return candidateValue();
+  if (variant === "concise") return conciseValue();
+  return controlValue();
 }

@@ -151,6 +151,43 @@ function groundedAnswer(contextMatch: { answer: string }): string {
   return `${contextMatch.answer}\n\nDoes that help? I can go into more detail on any of these points.`;
 }
 
+/** Marker of prompt v3: grounded but concise. v1/v2 never contain the word. */
+const CONCISE_PATTERN = /\bconcise/i;
+
+function normalize(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function splitSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+(?=[A-Z(])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
+/**
+ * The concise-grounded answer (prompt v3): keep only fact-bearing sentences, no closing
+ * filler — every key fact survives verbatim (judge ≈ 1.0) with fewer output tokens.
+ * ~8% of answers drop one fact, emulating the slight quality cost of real compression.
+ */
+function conciseAnswer(rng: () => number, entry: FaqEntry): string {
+  const sentences = splitSentences(entry.answer);
+  const factful = sentences.filter((s) =>
+    entry.keyFacts.some((f) => normalize(s).includes(normalize(f))),
+  );
+  const kept = factful.length > 0 ? factful : sentences;
+  let text = kept.join(" ");
+  const missing = entry.keyFacts.filter((f) => !normalize(text).includes(normalize(f)));
+  if (missing.length > 0) {
+    text += ` Details: ${missing.join("; ")}.`;
+  }
+  if (rng() < 0.08 && entry.keyFacts.length > 1) {
+    const dropped = entry.keyFacts[Math.floor(rng() * entry.keyFacts.length)] as string;
+    text = text.replace(dropped, "the standard terms");
+  }
+  return text;
+}
+
 function vagueAnswer(rng: () => number, entry: FaqEntry): string {
   const openers = [
     "Yes, Acme Cloud covers that — I'd check the docs for the exact numbers.",
@@ -204,10 +241,19 @@ export function createMockLlm(opts: MockLlmOptions = {}): LlmClient {
       let degraded = false;
 
       if (contextEntries.length > 0) {
-        // Prompt v1: grounding context present — the mock reads it and answers correctly.
+        // Prompt v1/v3: grounding context present — the mock reads it and answers correctly.
         mode = "grounded";
         const match = bestContextMatch(question, contextEntries) ?? contextEntries[0];
-        text = match ? groundedAnswer(match) : "I don't have that in our documentation.";
+        if (!match) {
+          text = "I don't have that in our documentation.";
+        } else if (CONCISE_PATTERN.test(prompt)) {
+          // Prompt v3: grounded but concise — same facts, fewer output tokens.
+          const faq = await loadFaq(faqFile);
+          const entry = faq.find((e) => e.question === match.question);
+          text = entry ? conciseAnswer(rng, entry) : groundedAnswer(match);
+        } else {
+          text = groundedAnswer(match);
+        }
       } else {
         // Prompt v2: no context — the mock answers from "memory".
         mode = "memory";

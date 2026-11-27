@@ -45,8 +45,8 @@ Flagsmith entirely** and exists only to rehearse the demo without a server.
 | Piece | File | What it does |
 |---|---|---|
 | Bot | `src/bot.ts` | `answer()` → `reins.get("support_bot")` → retrieve KB context → render prompt → LLM → judge → `run.end({tokens, cost, error, score})` |
-| Flag values | `src/variants.ts`, `src/setup-flags.ts` | control = large model + `support_bot@1` (grounded), option key `candidate` = small model + `support_bot@2` (lean), weight 0 |
-| Prompts | `prompts/support_bot/1.md` (grounded, `{{context}}`) · `2.md` (from memory, no context) | git prompt store, SPEC §3 |
+| Flag values | `src/variants.ts`, `src/setup-flags.ts` | control = large model + `support_bot@1` (grounded), option key `candidate` = small model + `support_bot@2` (lean), option key `concise` = large model + `support_bot@3` (concise-grounded, Track 01 experiment arm), both at weight 0 |
+| Prompts | `prompts/support_bot/1.md` (grounded, `{{context}}`) · `2.md` (from memory, no context) · `3.md` (concise grounded, ≤3 sentences) | git prompt store, SPEC §3 |
 | Knowledge base | `data/faq.json` | 26 Acme Cloud FAQ entries with reference answers + key facts |
 | Mock LLM | `src/mock-llm.ts` | deterministic, seedable; models the quality regression (below) |
 | Judge | `src/judge.ts` | mock: key-fact coverage 0..1 · live: LLM-as-judge, null on parse failure |
