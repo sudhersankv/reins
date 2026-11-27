@@ -29,7 +29,9 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | WS9 | knock-knock migration: WS9a skill handles wrappers/aliases/composed prompts + measured Claude Code run (token count); WS9b Reins wiring (optional) | subagent (kimi-k3) | WS4, WS2 | in progress (WS9a) | `skills/.../examples/knock-knock-run.md`; PR on knock-knock on submission day |
 | WS10 | README, docs site, demo script, video | orchestrator + subagent | all | in progress (README draft v1 done; TODO: live console screenshot `docs/assets/console-rollback.png`, video link, final test count) | `README.md`, `docs/` |
 | WS11 | Packaging bar (D10): WS11a one-command Fly deploy (`scripts/deploy-fly.mjs`, in progress); WS11b CI + badge + test count (todo) | subagent (kimi-k3) | WS2, WS5 | in progress | `scripts/`, `docs/self-hosting.md`, `.github/workflows/` |
-| WS12 | Track 01 experiment: ai_support_bot candidate v3 vs control via experiment mode, simulated traffic, write-up | subagent | WS5 review | todo | `docs/experiment.md` |
+| WS12 | Track 01 experiment: WS12a live experiment-mode smoke test + mock rehearsal (in progress); WS12b real-LLM run (needs LLM keys) | subagent (kimi-k3) | WS5 | in progress | `docs/experiment.md` |
+| WS13 | Capture tooling: Playwright (local Edge) screenshots for README + recorded live hero scenario (`ai_hero_demo`) + Flagsmith unhealthy screenshot | subagent (kimi-k3) | WS5, WS6 | in progress | `scripts/capture/`, `docs/assets/` |
+| WS14 | Demo video (product-demo-video skill: cut hero recording, captions, voiceover?) | subagent + orchestrator | WS13 | todo | video file + link |
 
 ## Review protocol
 
