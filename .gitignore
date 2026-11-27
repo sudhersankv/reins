@@ -11,3 +11,6 @@ coverage/
 # third-party agent tooling (Matt Pocock skills), not part of the submission
 .agents/
 skills-lock.json
+
+# one-command Fly deploy state (scripts/deploy-fly.mjs)
+.reins-deploy/
