@@ -3,3 +3,5 @@ packages:
   - apps/*
   - apps/control/web
   - examples/*
+allowBuilds:
+  esbuild: true
