@@ -18,10 +18,10 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 
 | ID | Workstream | Owner | Depends on | Status | Output |
 |---|---|---|---|---|---|
-| WS1 | Infra: Flagsmith + Postgres on Fly, verify §9 questions | subagent | — | todo | `deploy/flagsmith/`, `docs/infra.md`, `.env.local` |
-| WS2 | SDK core (`packages/sdk`) | subagent | SPEC §3–4 | todo | package + tests + `packages/sdk/README.md` |
-| WS3 | Competitor watch (recurring) | subagent | — | todo | `docs/research/competitors.md` |
-| WS4 | Track 04 skill draft | subagent | SPEC §3, §6 | todo | `skills/migrate-ai-config-to-flagsmith/` |
+| WS1 | Infra: Flagsmith + Postgres on Fly, verify §9 questions | subagent (kimi-k3) | — | in progress | `deploy/flagsmith/`, `docs/infra.md`, `.env.local` |
+| WS2 | SDK core (`packages/sdk`) | subagent (kimi-k3) | SPEC §3–4 | in progress | package + tests + `packages/sdk/README.md` |
+| WS3 | Competitor watch (recurring) | subagent (kimi-k3) | — | in progress | `docs/research/competitors.md` |
+| WS4 | Track 04 skill draft | subagent (kimi-k3) | SPEC §3, §6 | in progress | `skills/migrate-ai-config-to-flagsmith/` |
 | WS5 | Control service: collector + guard + rollout API | subagent | WS1 Q2/Q5, WS2 types | todo | `apps/control` (server) |
 | WS6 | Console UI | subagent | WS5 API | todo | `apps/control` (web) |
 | WS7 | support-bot example + traffic simulator + judge | subagent | WS2 | todo | `examples/support-bot` |
@@ -43,3 +43,4 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | Time (IST) | Event |
 |---|---|
 | Nov 27 | Research done (5 agents). Product chosen: Reins. Spec v1 written. |
+| Nov 27 | WS1 infra, WS2 SDK, WS3 competitor watch, WS4 skill dispatched on kimi-k3. |
