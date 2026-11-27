@@ -148,9 +148,14 @@ Identity is stored hashed.
 
 ```
 draft ─start─▶ canary(5%) ─approve─▶ ramp(25%) ─approve─▶ ramp(50%) ─approve─▶ full(100%) ─finalize─▶ done
-   any state ─guardrail breach─▶ rolled_back        any state ─manual rollback─▶ rolled_back
-   any state ─pause─▶ paused ─resume─▶ previous
+   any state ─guardrail breach─▶ rolled_back ─resolve─▶ done      any state ─manual rollback─▶ rolled_back
+   any state ─pause─▶ paused ─resume─▶ previous                    draft ─cancel─▶ done
 ```
+
+- A `rolled_back` rollout stays visible (console and API) until a human `resolve`s it; a new rollout for the same
+  feature and environment is refused with `409 resolve_required` until then. Resolving posts a `healthy` Feature Health event.
+- While a rollback's side effects are still pending (e.g. Flagsmith unreachable), every human action is refused with
+  `409 rollback_pending`. Rollout rows use optimistic concurrency, so a breach always wins a race with a human approve.
 
 - **The system may make things safer on its own; anything that increases exposure needs a human.**
   Automatic: rollback, pause. Human-approved: start, every step up, finalize.
@@ -189,7 +194,8 @@ The console shows Flagsmith's own results (win probability, lift) next to Reins'
 - Config page: variants table (model, prompt ref, weight), prompt diff between variants, live per-variant metrics,
   guardrail status, rollout timeline, Flagsmith experiment results, **Approve next step**, **Roll back**, **Pause** buttons,
   and the audit trail (who approved what, when, with which numbers).
-- Auth: single admin token for v1, set as a Fly secret.
+- Auth: an admin token (all actions, with `X-Reins-Actor` required on every mutation) and an optional read-only viewer
+  token (every GET, mutations → `403 read_only`), both Fly secrets. `GET /api/whoami` tells the console which one it has.
 
 ## 6. Track 04 skill — `migrate-ai-config-to-flagsmith` (`skills/`)
 
