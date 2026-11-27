@@ -231,4 +231,23 @@ describe("VariantCompare — delta colouring on the candidate card", () => {
     expect(screen.getAllByTestId("delta-within").length).toBeGreaterThan(0);
     expect(screen.getByTestId("candidate-card").className).not.toContain("breached");
   });
+
+  it("no active rollout: every variant is shown separately (no candidate framing)", () => {
+    render(
+      <VariantCompare
+        variants={[
+          variant("control", 100, 0.88),
+          variant("candidate", 0, 0.5),
+          variant("concise", 0, 0.9),
+        ]}
+        rollout={null}
+      />,
+    );
+    // All three variants get their own card — non-control variants are not lumped together.
+    expect(screen.getByTestId("variant-card-control")).toBeTruthy();
+    expect(screen.getByTestId("variant-card-candidate")).toBeTruthy();
+    expect(screen.getByTestId("variant-card-concise")).toBeTruthy();
+    expect(screen.queryByTestId("candidate-card")).toBeNull(); // candidate framing only with a rollout
+    expect(screen.queryByText(/no candidate/)).toBeNull();
+  });
 });

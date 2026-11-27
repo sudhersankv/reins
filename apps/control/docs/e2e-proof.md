@@ -121,4 +121,49 @@ Verified after redeploy: `/healthz` ok; rollout `3f362f89…` still **rolled_bac
 `pendingAction: null`; guard loop running with the advisory lock held; console (WS6 build)
 served at `/`. Migration `002_version.sql` applied. Separately, `ai_support_bot`'s Production
 control value was fixed from `"variant":"baseline"` to `"variant":"control"` (weights
-untouched); Development was already correct.
+untouched); Development was already correct. Its project-level `initial_value` was fixed
+afterwards (Admin API ignores `initial_value` on PATCH/PUT — fixed via the documented Django
+shell; verified `"variant":"control"` by Admin API GET).
+
+## 9. Experiment mode — full lifecycle live (2026-11-27, 23:21–23:24 UTC)
+
+After fixing two creation bugs found by the WS12 rehearsal (docs/experiment.md):
+
+- **Bug 1**: the experiment rollout listed only the candidate → Flagsmith 400 "Must include
+  all feature's variants" on features with >2 options. Now ALL options are listed: candidate
+  at `split`, every other at 0.
+- **Bug 2**: `feature_state_value` was the literal string `"control"`; now it's the env's
+  REAL control value JSON (control-arm traffic serves parseable config).
+
+Lifecycle on `ai_support_bot` (Development), all through the control API:
+
+| Step | Call | Control response | Flagsmith-side verification |
+|---|---|---|---|
+| create+start | `POST /api/configs/ai_support_bot/experiments {"env":"Development","candidateKey":"concise","split":50}` | `201`, rollout `eace4b8c…` **full**, `experimentId: 6` | experiment 6 `running`; 20 identity evals: **control (support_bot@1) 11, concise (support_bot@3) 9** — both arms serve, control arm carries the real JSON |
+| pause | `POST /api/rollouts/eace4b8c…/pause` | `paused` | experiment `paused` |
+| resume | `POST …/resume` | `full` | experiment `running` |
+| rollback | `POST …/rollback` | `rolled_back` | experiment `completed`, `rollout_decision: control`; feature tagged `unhealthy` (tags [1,2]) |
+| resolve | `POST …/resolve` | `done` | `unhealthy` tag removed (tags [2]); HEALTHY event id 7 |
+
+Audit: `start → pause → pause_experiment_applied → resume → resume_experiment_applied →
+manual_rollback → rollback_applied → resolve → resolve_applied`.
+Left clean: env weights all options 0 % (control 100 %), experiment completed, feature healthy.
+
+## 10. Incident stays visible after rollback (2026-11-27, 23:30 UTC)
+
+`GET /api/configs/:feature` and the list now return the LATEST non-`done` rollout (so a
+rolled-back incident can't vanish) as `rollout`, plus `rolloutActive` (true only for
+canary/ramp/full/paused); `evaluation` is computed for the incident's candidate even after
+rollback, with `evaluatedAt`. Creating a new rollout while the latest is rolled back →
+`409 resolve_required`.
+
+Verified live on `ai_hero_demo` (rolled back by its own guard trip; **left rolled back**):
+
+```
+GET /api/configs/ai_hero_demo?env=Development
+→ rollout.state "rolled_back" (3e329991-44ec-4594-98ed-93c201d45be7), rolloutActive false
+→ evaluation {"verdict":"breach","reasons":[{"rule":"quality",
+   "message":"quality 0.452 vs 0.9, threshold −0.10", …}], "evaluatedAt":"2026-11-27T23:30:56Z"}
+GET /api/configs?env=Development → ai_hero_demo: rollout rolled_back, rolloutActive false, health unhealthy
+POST /api/configs/ai_hero_demo/rollouts → 409 {"error":"resolve_required","rolloutId":"3e329991-…"}
+```

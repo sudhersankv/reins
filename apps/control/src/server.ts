@@ -28,7 +28,7 @@ import {
   type GuardrailThresholds,
 } from "./guardrails.js";
 import type { GuardLoop } from "./guard-loop.js";
-import { DEFAULT_STEPS, validateSteps, type RolloutEvent } from "./rollout-machine.js";
+import { DEFAULT_STEPS, isGuarded, validateSteps, type RolloutEvent } from "./rollout-machine.js";
 import type { ControlStore, RolloutRow } from "./store.js";
 
 const MAX_BATCH_BYTES = 2 * 1024 * 1024; // 2 MiB (SPEC §5.1 / infra.md gotcha #9)
@@ -377,7 +377,7 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
         const [detail, stateRow, rollout] = await Promise.all([
           admin.getFeature(f.id),
           admin.getEnvFeatureState(env.key, f.id).catch(() => null),
-          store.findBlockingRollout(f.name, env.name),
+          store.latestVisibleRollout(f.name, env.name),
         ]);
         const mvWeights = new Map(
           (stateRow?.multivariate_feature_state_values ?? []).map((v) => [
@@ -391,7 +391,10 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
           enabled: stateRow?.enabled ?? f.default_enabled,
           health: f.tags.some((t) => unhealthyTagIds.has(t)) ? "unhealthy" : "healthy",
           variants: buildVariantViews(detail, mvWeights),
-          activeRollout: rollout ? rolloutView(rollout) : null,
+          // Latest non-done rollout (rolled_back stays visible until resolved) + whether
+          // it is actively serving candidate traffic.
+          rollout: rollout ? rolloutView(rollout) : null,
+          rolloutActive: rollout !== null && isGuarded(rollout.state),
         };
       }),
     );
@@ -412,12 +415,12 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
     const [stats, series, rollout, audit] = await Promise.all([
       store.statsPerVariant(feature.name, env.name, windowMinutes),
       store.timeseries(feature.name, env.name, windowMinutes),
-      store.findBlockingRollout(feature.name, env.name),
+      store.latestVisibleRollout(feature.name, env.name),
       store.listAudit(feature.name, env.name, 50),
     ]);
 
-    // Guardrail status right now (against the active rollout's candidate, when any).
-    // The control arm is every run NOT on the candidate (M2).
+    // Guardrail verdict against the visible rollout's candidate — computed even after a
+    // rollback, so the console can show the breach verdict and its numbers on the incident.
     let evaluation = null;
     if (rollout) {
       const controlArm = await store.statsExcludingVariant(
@@ -427,7 +430,10 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
         rollout.candidateKey,
       );
       const candidate = stats.get(rollout.candidateKey) ?? emptyStats();
-      evaluation = evaluate(controlArm, candidate, rollout.thresholds);
+      evaluation = {
+        ...evaluate(controlArm, candidate, rollout.thresholds),
+        evaluatedAt: new Date().toISOString(),
+      };
     }
 
     // M2: warn about variant labels that are neither "control" nor the active candidate
@@ -455,6 +461,7 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
       evaluation,
       warnings,
       rollout: rollout ? rolloutView(rollout) : null,
+      rolloutActive: rollout !== null && isGuarded(rollout.state),
       audit,
     });
   });
@@ -476,6 +483,18 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
       throw new HttpError(
         409,
         `${feature.name} already has an active rollout (${blocking.id}, state ${blocking.state}) — SPEC: never run two mechanisms on one feature`,
+      );
+    }
+    // An unacknowledged incident must be resolved before a new rollout (keeps it visible).
+    const latest = await store.latestVisibleRollout(feature.name, env.name);
+    if (latest?.state === "rolled_back") {
+      return c.json(
+        {
+          error: "resolve_required",
+          message: `${feature.name} has a rolled-back rollout (${latest.id}) — resolve the incident before starting a new one`,
+          rolloutId: latest.id,
+        },
+        409,
       );
     }
     const steps = body.steps ?? [...DEFAULT_STEPS];
@@ -525,6 +544,17 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
     if (blocking) {
       throw new HttpError(409, `${feature.name} already has an active rollout (${blocking.id})`);
     }
+    const latestExp = await store.latestVisibleRollout(feature.name, env.name);
+    if (latestExp?.state === "rolled_back") {
+      return c.json(
+        {
+          error: "resolve_required",
+          message: `${feature.name} has a rolled-back rollout (${latestExp.id}) — resolve the incident before starting a new experiment`,
+          rolloutId: latestExp.id,
+        },
+        409,
+      );
+    }
 
     // M1: persist the draft FIRST so a crash mid-creation leaves a visible, cancellable row
     // instead of an orphaned Flagsmith experiment. experiment_id is recorded as soon as known.
@@ -551,6 +581,19 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
     let experiment;
     try {
       const metric = await admin.ensureQualityMetric(env.key, metricName, metricName);
+      // The experiment's hidden segment must serve the REAL control value of THIS
+      // environment to the control arm — not a placeholder string.
+      const stateRow = await admin.getEnvFeatureState(env.key, feature.id);
+      if (stateRow.feature_state_value === null) {
+        throw new Error(`feature ${feature.name} has no control value in ${env.name}`);
+      }
+      // Flagsmith requires EVERY multivariate option in the rollout: the candidate at the
+      // requested split, all others at 0 (rehearsal bug: >2-option features 400'd with
+      // "Must include all feature's variants").
+      const mvValues = feature.multivariate_options.map((o) => ({
+        multivariate_feature_option: o.id,
+        percentage_allocation: o.id === option.id ? body.split : 0,
+      }));
       experiment = await admin.createExperiment(env.key, {
         feature: feature.id,
         name: `reins: ${feature.name} ${body.candidateKey}`,
@@ -559,10 +602,8 @@ export function buildApp(deps: ServerDeps): Hono<AppContext> {
         experiment_rollout: {
           enabled: true,
           rollout_percentage: 100,
-          feature_state_value: { type: "string", value: "control" },
-          multivariate_feature_state_values: [
-            { multivariate_feature_option: option.id, percentage_allocation: body.split },
-          ],
+          feature_state_value: { type: "string", value: stateRow.feature_state_value },
+          multivariate_feature_state_values: mvValues,
         },
       });
     } catch (e) {

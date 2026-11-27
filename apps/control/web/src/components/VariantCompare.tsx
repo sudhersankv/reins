@@ -106,7 +106,8 @@ function modelShort(variant: VariantWithStats): string | null {
 /**
  * The hero panel: control vs candidate side by side. Candidate metrics carry
  * deltas coloured by the guardrail rule (within / approaching / breached),
- * with the threshold next to each metric.
+ * with the threshold next to each metric. With NO active rollout there is no
+ * candidate framing: every variant is shown separately.
  */
 export function VariantCompare({
   variants,
@@ -115,8 +116,37 @@ export function VariantCompare({
   variants: VariantWithStats[];
   rollout: Rollout | null;
 }) {
+  // No active rollout → no candidate framing; show every variant on its own card so
+  // non-control variants aren't silently lumped into the control-arm comparison.
+  if (!rollout) {
+    return (
+      <div className="compare">
+        {variants.map((v) => (
+          <section
+            key={v.key}
+            className={`variant-card ${v.key === "control" ? "control" : ""}`}
+            aria-label={`${v.key} variant`}
+            data-testid={`variant-card-${v.key}`}
+          >
+            <header>
+              <span className="vkey">
+                {v.key}
+                {modelShort(v) ? ` · ${modelShort(v)}` : ""}
+              </span>
+              <span className="num muted">{v.weight}%</span>
+            </header>
+            <dl>
+              <ConfigRows variant={v} />
+              <StatRows variant={v} />
+            </dl>
+          </section>
+        ))}
+      </div>
+    );
+  }
+
   const control = variants.find((v) => v.key === "control") ?? variants[0];
-  const candidateKey = rollout?.candidateKey ?? variants.find((v) => v.key !== "control")?.key;
+  const candidateKey = rollout.candidateKey;
   const candidate = variants.find((v) => v.key === candidateKey);
 
   if (!control) return null;

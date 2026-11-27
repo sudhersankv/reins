@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GuardLoop } from "../src/guard-loop.js";
 import { buildApp } from "../src/server.js";
 import { InMemoryStore } from "../src/store.js";
-import { aiFeature, CONTROL_VALUE, FakeAdmin, featureStateRow, testConfig } from "./helpers.js";
+import { aiFeature, CANDIDATE_VALUE, CONTROL_VALUE, FakeAdmin, featureStateRow, testConfig } from "./helpers.js";
 
 function makeApp() {
   const store = new InMemoryStore();
@@ -274,6 +274,48 @@ describe("experiment mode over the API", () => {
     expect((await store.getRollout(body.rollout.id))!.state).toBe("rolled_back");
   });
 
+  it("experiment rollout includes ALL options (candidate at split, others 0)", async () => {
+    const { app, admin } = makeApp();
+    // Feature with TWO options: candidate (id 1001) + concise (id 1002).
+    admin.features = [
+      aiFeature({
+        multivariate_options: [
+          {
+            id: 1001, key: "candidate", string_value: CANDIDATE_VALUE,
+            default_percentage_allocation: 0, type: "unicode", feature: 7,
+          },
+          {
+            id: 1002, key: "concise",
+            string_value: JSON.stringify({ reins: 1, variant: "concise", model: "demo/concise", prompt: "demo@3" }),
+            default_percentage_allocation: 0, type: "unicode", feature: 7,
+          },
+        ],
+      }),
+    ];
+    const res = await app.request(
+      "/api/configs/ai_demo/experiments",
+      post({ env: "Development", candidateKey: "concise", split: 50 }, { ...ADMIN, ...ACTOR }),
+    );
+    expect(res.status).toBe(201);
+    const rolloutBody = (admin.experiments[0] as unknown as Record<string, unknown>)[
+      "experiment_rollout"
+    ] as {
+      feature_state_value: { type: string; value: string };
+      multivariate_feature_state_values: { multivariate_feature_option: number; percentage_allocation: number }[];
+    };
+    // Bug 1: every option listed — concise at the split, candidate at 0.
+    expect(rolloutBody.multivariate_feature_state_values).toEqual([
+      { multivariate_feature_option: 1001, percentage_allocation: 0 },
+      { multivariate_feature_option: 1002, percentage_allocation: 50 },
+    ]);
+    // Bug 2: the control arm gets the REAL env control value, not the string "control".
+    expect(rolloutBody.feature_state_value).toEqual({ type: "string", value: CONTROL_VALUE });
+    expect(JSON.parse(rolloutBody.feature_state_value.value)).toMatchObject({
+      reins: 1,
+      variant: "control",
+    });
+  });
+
   it("experiment-results proxies results and exposures", async () => {
     const { app } = makeApp();
     const res = await app.request(
@@ -472,5 +514,145 @@ describe("M2 — control-arm labelling", () => {
     const controlArm = await store.statsExcludingVariant("ai_demo", "Development", 10, "candidate");
     expect(controlArm.runs).toBe(2);
     expect(controlArm.meanScore).toBeCloseTo(0.9);
+  });
+});
+
+describe("incident visibility (rolled_back stays on screen until resolved)", () => {
+  function seedBreachRuns(store: InstanceType<typeof InMemoryStore>) {
+    const now = new Date().toISOString();
+    const mk = (variant: string, score: number, i: number) => ({
+      id: crypto.randomUUID(),
+      config_key: "demo",
+      feature: "ai_demo",
+      variant,
+      environment: "Development",
+      identity_hash: `h${i}${variant}`,
+      session_id: null,
+      latency_ms: 400,
+      input_tokens: null,
+      output_tokens: null,
+      cost_usd: 0.001,
+      error: false,
+      score,
+      ts: now,
+    });
+    const runs = [];
+    for (let i = 0; i < 35; i++) {
+      runs.push(mk("control", 0.88, i), mk("candidate", 0.45, i));
+    }
+    return store.insertRuns(runs);
+  }
+
+  it("detail returns the rolled_back rollout, rolloutActive false, breach evaluation + evaluatedAt", async () => {
+    const { app, store } = makeApp();
+    await seedBreachRuns(store);
+    const created = await app.request(
+      "/api/configs/ai_demo/rollouts",
+      post({ env: "Development", candidateKey: "candidate" }, { ...ADMIN, ...ACTOR }),
+    );
+    const { rollout } = (await created.json()) as { rollout: { id: string } };
+    await app.request(`/api/rollouts/${rollout.id}/start`, post(undefined, { ...ADMIN, ...ACTOR }));
+    await app.request(`/api/rollouts/${rollout.id}/rollback`, post(undefined, { ...ADMIN, ...ACTOR }));
+
+    const res = await app.request("/api/configs/ai_demo?env=Development", { headers: ADMIN });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      rollout: { id: string; state: string } | null;
+      rolloutActive: boolean;
+      evaluation: { verdict: string; evaluatedAt: string; reasons: { rule: string }[] } | null;
+    };
+    expect(body.rollout?.id).toBe(rollout.id);
+    expect(body.rollout?.state).toBe("rolled_back");
+    expect(body.rolloutActive).toBe(false);
+    expect(body.evaluation?.verdict).toBe("breach");
+    expect(body.evaluation?.reasons[0]?.rule).toBe("quality");
+    expect(typeof body.evaluation?.evaluatedAt).toBe("string");
+  });
+
+  it("list returns the rolled_back rollout with rolloutActive false; canary is active", async () => {
+    const { app, store } = makeApp();
+    const created = await app.request(
+      "/api/configs/ai_demo/rollouts",
+      post({ env: "Development", candidateKey: "candidate" }, { ...ADMIN, ...ACTOR }),
+    );
+    const { rollout } = (await created.json()) as { rollout: { id: string } };
+
+    // Draft: visible but not active.
+    let list = (await (
+      await app.request("/api/configs?env=Development", { headers: ADMIN })
+    ).json()) as { configs: { rollout: { state: string } | null; rolloutActive: boolean }[] };
+    expect(list.configs[0]!.rollout?.state).toBe("draft");
+    expect(list.configs[0]!.rolloutActive).toBe(false);
+
+    await app.request(`/api/rollouts/${rollout.id}/start`, post(undefined, { ...ADMIN, ...ACTOR }));
+    list = (await (
+      await app.request("/api/configs?env=Development", { headers: ADMIN })
+    ).json()) as { configs: { rollout: { state: string } | null; rolloutActive: boolean }[] };
+    expect(list.configs[0]!.rollout?.state).toBe("canary");
+    expect(list.configs[0]!.rolloutActive).toBe(true);
+
+    await app.request(`/api/rollouts/${rollout.id}/rollback`, post(undefined, { ...ADMIN, ...ACTOR }));
+    void store;
+    list = (await (
+      await app.request("/api/configs?env=Development", { headers: ADMIN })
+    ).json()) as { configs: { rollout: { state: string } | null; rolloutActive: boolean }[] };
+    expect(list.configs[0]!.rollout?.state).toBe("rolled_back");
+    expect(list.configs[0]!.rolloutActive).toBe(false);
+  });
+
+  it("create while rolled_back → 409 resolve_required; after resolve → create OK", async () => {
+    const { app } = makeApp();
+    const created = await app.request(
+      "/api/configs/ai_demo/rollouts",
+      post({ env: "Development", candidateKey: "candidate" }, { ...ADMIN, ...ACTOR }),
+    );
+    const { rollout } = (await created.json()) as { rollout: { id: string } };
+    await app.request(`/api/rollouts/${rollout.id}/start`, post(undefined, { ...ADMIN, ...ACTOR }));
+    await app.request(`/api/rollouts/${rollout.id}/rollback`, post(undefined, { ...ADMIN, ...ACTOR }));
+
+    const blocked = await app.request(
+      "/api/configs/ai_demo/rollouts",
+      post({ env: "Development", candidateKey: "candidate" }, { ...ADMIN, ...ACTOR }),
+    );
+    expect(blocked.status).toBe(409);
+    expect(await blocked.json()).toMatchObject({ error: "resolve_required", rolloutId: rollout.id });
+
+    const blockedExp = await app.request(
+      "/api/configs/ai_demo/experiments",
+      post({ env: "Development", candidateKey: "candidate", split: 50 }, { ...ADMIN, ...ACTOR }),
+    );
+    expect(blockedExp.status).toBe(409);
+    expect(await blockedExp.json()).toMatchObject({ error: "resolve_required" });
+
+    await app.request(`/api/rollouts/${rollout.id}/resolve`, post(undefined, { ...ADMIN, ...ACTOR }));
+    const ok = await app.request(
+      "/api/configs/ai_demo/rollouts",
+      post({ env: "Development", candidateKey: "candidate" }, { ...ADMIN, ...ACTOR }),
+    );
+    expect(ok.status).toBe(201);
+  });
+
+  it("done rollouts are NOT returned (resolve closes the incident)", async () => {
+    const { app } = makeApp();
+    const created = await app.request(
+      "/api/configs/ai_demo/rollouts",
+      post({ env: "Development", candidateKey: "candidate" }, { ...ADMIN, ...ACTOR }),
+    );
+    const { rollout } = (await created.json()) as { rollout: { id: string } };
+    await app.request(`/api/rollouts/${rollout.id}/start`, post(undefined, { ...ADMIN, ...ACTOR }));
+    await app.request(`/api/rollouts/${rollout.id}/rollback`, post(undefined, { ...ADMIN, ...ACTOR }));
+    await app.request(`/api/rollouts/${rollout.id}/resolve`, post(undefined, { ...ADMIN, ...ACTOR }));
+
+    const detail = (await (
+      await app.request("/api/configs/ai_demo?env=Development", { headers: ADMIN })
+    ).json()) as { rollout: unknown; rolloutActive: boolean; evaluation: unknown };
+    expect(detail.rollout).toBe(null);
+    expect(detail.rolloutActive).toBe(false);
+    expect(detail.evaluation).toBe(null);
+
+    const list = (await (
+      await app.request("/api/configs?env=Development", { headers: ADMIN })
+    ).json()) as { configs: { rollout: unknown }[] };
+    expect(list.configs[0]!.rollout).toBe(null);
   });
 });

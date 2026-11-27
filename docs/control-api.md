@@ -83,12 +83,15 @@ All `ai_` features with variants, weights, health and the active rollout (if any
         "rawValue": "{\"reins\":1,…}" },
       { "key": "candidate", "optionId": 4, "weight": 5, "value": { "ok": true, "value": { "…": "…" } }, "rawValue": "…" }
     ],
-    "activeRollout": { "id": "…", "state": "canary", "candidateKey": "candidate", "currentWeight": 5, "…": "…" }
+    "rollout": { "id": "…", "state": "rolled_back", "candidateKey": "candidate", "currentWeight": 0, "…": "…" },
+    "rolloutActive": false
   } ] }
 ```
 `health` is `"unhealthy"` when the feature carries Flagsmith's `unhealthy` tag (set by the
 guard's Feature Health events). `value.ok` is `false` with `value.error` when the flag value
-is not a valid AIConfigValue.
+is not a valid AIConfigValue. `rollout` is the LATEST non-`done` rollout — a rolled-back
+incident stays visible until a human resolves it; `rolloutActive` is true only for
+`canary|ramp|full|paused` (candidate has live traffic).
 
 ### `GET /api/configs/:feature?env=Development&window=60`
 Config detail. `window` in minutes (default 60, max 1440).
@@ -101,20 +104,27 @@ Config detail. `window` in minutes (default 60, max 1440).
   "stats": { "control": { "…": "…" }, "candidate": { "…": "…" } },
   "timeseries": [ { "bucket": "2026-11-27T12:00:00.000Z", "variant": "control", "runs": 10,
                     "meanScore": 0.88, "errorRate": 0, "p95LatencyMs": 430, "meanCostUsd": 0.0004 } ],
-  "evaluation": { "verdict": "healthy", "reasons": [] },
+  "evaluation": { "verdict": "breach", "reasons": [ "…" ], "evaluatedAt": "2026-11-27T23:30:00.000Z" },
   "warnings": [ "runs found with variant label \"baseline\" — expected \"control\" (SPEC §3) or the candidate key; these runs are counted in the control arm" ],
   "rollout": { "…": "…" },
+  "rolloutActive": false,
   "audit": [ { "id": 12, "rolloutId": "…", "feature": "ai_guard_demo", "environment": "Development",
                "ts": "…", "actor": "sudhi", "action": "approve", "details": { "…": "…" } } ] }
 ```
-`evaluation` is the guardrail verdict **right now**: the candidate vs the control arm (ALL
-runs in the window not on the candidate key) for the active rollout, `null` when none is
-active. `warnings` flags variant labels that are neither `"control"` nor the active candidate
-(those runs still count as control-arm traffic). `audit` holds the last 50 entries for this
-feature+env.
+`rollout` is the LATEST rollout that is not `done` — including `rolled_back`, so an incident
+stays visible until resolved. `rolloutActive` is true only for `canary|ramp|full|paused`.
+`evaluation` is the guardrail verdict for that rollout's candidate (control arm = ALL runs in
+the window not on the candidate key), computed even after a rollback so the breach verdict
+and its numbers remain on the incident; `evaluatedAt` is the computation time. `null` when no
+visible rollout exists. `warnings` flags variant labels that are neither `"control"` nor the
+active candidate (those runs still count as control-arm traffic). `audit` holds the last 50
+entries for this feature+env.
 
 ### `POST /api/configs/:feature/rollouts`  → `201`
-Create a draft rollout (mode `rollout`). `409` when the feature+env already has an active one.
+Create a draft rollout (mode `rollout`). `409` when the feature+env already has an active one,
+and `409 {"error":"resolve_required","rolloutId":"…"}` when the latest rollout is
+`rolled_back` — the incident must be resolved by a human before a new rollout starts (it
+stays visible until then).
 ```json
 { "env": "Development", "candidateKey": "candidate",
   "steps": [5, 25, 50, 100],                       // optional
@@ -127,7 +137,9 @@ Create a draft rollout (mode `rollout`). `409` when the feature+env already has 
 ### `POST /api/configs/:feature/experiments`  → `201`
 Experiment mode (SPEC §5.4): ensures the metric `<feature>__quality` (Mean, higher-is-better),
 creates + starts a Flagsmith experiment at the given split, and records a rollout in state
-`full` (fixed split live). Guard breaches complete the experiment with `control`.
+`full` (fixed split live). The experiment rollout body lists ALL multivariate options
+(candidate at `split`, others 0) and the env's real control value. Guard breaches complete
+the experiment with `control`. Same `409 resolve_required` rule as rollout creation.
 ```json
 { "env": "Development", "candidateKey": "candidate", "split": 50, "windowMinutes": 10 }
 ```

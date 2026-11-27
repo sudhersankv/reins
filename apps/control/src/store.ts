@@ -153,6 +153,12 @@ export interface ControlStore {
   listGuardableRollouts(): Promise<RolloutRow[]>;
   /** Non-terminal rollout on this feature+environment (blocks creating another), if any. */
   findBlockingRollout(feature: string, environment: string): Promise<RolloutRow | null>;
+  /**
+   * Latest rollout on this feature+environment that is still VISIBLE: not `done` (cancel
+   * lands in done). Includes `rolled_back` — an incident stays on screen until a human
+   * resolves it.
+   */
+  latestVisibleRollout(feature: string, environment: string): Promise<RolloutRow | null>;
   addAudit(entry: {
     rolloutId: string | null;
     feature: string;
@@ -502,6 +508,16 @@ export class PostgresStore implements ControlStore {
     return res.rows[0] ? this.rowToRollout(res.rows[0]) : null;
   }
 
+  async latestVisibleRollout(feature: string, environment: string): Promise<RolloutRow | null> {
+    const res = await this.pool.query(
+      `SELECT * FROM rollouts
+        WHERE feature = $1 AND lower(environment) = lower($2) AND state <> 'done'
+        ORDER BY created_at DESC LIMIT 1`,
+      [feature, environment],
+    );
+    return res.rows[0] ? this.rowToRollout(res.rows[0]) : null;
+  }
+
   async addAudit(entry: {
     rolloutId: string | null;
     feature: string;
@@ -776,6 +792,16 @@ export class InMemoryStore implements ControlStore {
         ["draft", "canary", "ramp", "full", "paused"].includes(r.state),
     );
     return blocking.length > 0 ? structuredClone(blocking[blocking.length - 1]!) : null;
+  }
+
+  async latestVisibleRollout(feature: string, environment: string): Promise<RolloutRow | null> {
+    const visible = [...this.rollouts.values()].filter(
+      (r) =>
+        r.feature === feature &&
+        r.environment.toLowerCase() === environment.toLowerCase() &&
+        r.state !== "done",
+    );
+    return visible.length > 0 ? structuredClone(visible[visible.length - 1]!) : null;
   }
 
   async addAudit(entry: {
