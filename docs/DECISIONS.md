@@ -37,6 +37,15 @@ Other teams are watching public repos. Make it public on Nov 29 before submittin
 ## D9 — TypeScript everywhere, pnpm workspaces (Nov 27)
 Matches knock-knock. Package name `reins` is free on npm.
 
+## D11 — Optimise for Track 03; the other tracks are fallbacks (Nov 28)
+Competitor watch run 2 (kickoff transcript, second-hand): a multi-track entry can win only one prize, judging is public,
+deployment earns extra points. So every trade-off favours the Track 03 product (packaging, live URL, one-command
+self-host, tests/CI, demo). Tracks 04 and 01 stay entered as fallbacks but never take time from Track 03 polish.
+New closest rival `flagsmith-guardian` does generic guarded rollouts (Prometheus 5xx/p99, Bayesian promotion gate): the
+README and video must contrast explicitly — they watch HTTP errors, Reins watches answer quality, token cost and latency
+of AI-config variants, plus Langfuse traces. File one genuine upstream issue/PR from what we found (e.g. mv-options
+PATCH 500 on 2.295.2) for maintainer visibility.
+
 ## D10 — Position on AI-specific guardrails, not generic auto-rollback (Nov 27)
 Competitor watch v1 (docs/research/competitors.md): nobody does AI agent control, but `flag-circuit-breaker` already owns
 "auto kill switch on error spikes" and `turnout` (154 commits, deployed, 650+ tests) sets the Track 03 polish bar.
