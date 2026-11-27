@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.vite/
+
+# third-party agent tooling (Matt Pocock skills), not part of the submission
+.agents/
+skills-lock.json
