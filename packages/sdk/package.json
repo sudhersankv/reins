@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "description": "Runtime control for AI agents on self-hosted Flagsmith: prompts, models and params as flags, experiment exposures, and run metrics.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sudhersankv/reins.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/sudhersankv/reins#readme",
   "keywords": [
     "flagsmith",
     "feature-flags",
