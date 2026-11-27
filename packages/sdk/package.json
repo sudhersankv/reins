@@ -1,0 +1,50 @@
+{
+  "name": "reins",
+  "version": "0.1.0",
+  "description": "Runtime control for AI agents on self-hosted Flagsmith: prompts, models and params as flags, experiment exposures, and run metrics.",
+  "license": "MIT",
+  "keywords": [
+    "flagsmith",
+    "feature-flags",
+    "llm",
+    "ai",
+    "prompt",
+    "guardrails",
+    "experimentation"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./wire": {
+      "types": "./dist/wire.d.ts",
+      "default": "./dist/wire.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "@flagsmith/nodejs": "^9.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
