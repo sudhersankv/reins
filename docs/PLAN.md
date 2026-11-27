@@ -22,10 +22,10 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | WS2 | SDK core (`packages/sdk`) | subagent (kimi-k3) | SPEC §3–4 | done (115 tests) | package + tests + `packages/sdk/README.md` |
 | WS3 | Competitor watch (recurring: v1 done Nov 27; next runs at M1, M2, and Nov 29 10:00 IST) | subagent (kimi-k3) | — | done (v1) | `docs/research/competitors.md` |
 | WS4 | Track 04 skill | subagent (kimi-k3) | SPEC §3, §6 | done (19 tests, live E2E pass; agent token count pending WS9) | `skills/migrate-ai-config-to-flagsmith/` |
-| WS5 | Control service: collector + guard + rollout API | subagent (kimi-k3) | WS1 Q2/Q5, WS2 types | in progress | `apps/control` (server) |
+| WS5 | Control service: collector + guard + rollout API | subagent (kimi-k3) | WS1 Q2/Q5, WS2 types | in review (live rollback proven) | `apps/control` (server) |
 | WS6 | Console UI (`apps/control/web`, package `reins-console`) | subagent (kimi-k3) | WS5 API (docs/control-api.md) | in progress | `apps/control` (web) |
 | WS7 | support-bot example + traffic simulator + judge | subagent (kimi-k3) | WS2 | done (32 tests) | `examples/support-bot` |
-| WS8 | Langfuse adapter (WS8a, in review) + self-host on Fly (WS8b, in progress) | subagent (kimi-k3) | WS2 | in progress | `packages/sdk` adapter, `deploy/langfuse/` |
+| WS8 | Langfuse adapter (WS8a) + self-host on Fly (WS8b) | subagent (kimi-k3) | WS2 | done | `packages/sdk` adapter, `deploy/langfuse/` |
 | WS9 | knock-knock migration (skill run) + Reins wiring | subagent | WS4, WS2 | todo | PR on knock-knock |
 | WS10 | README, docs site, demo script, video | orchestrator + subagent | all | todo | `README.md`, `docs/` |
 | WS11 | Packaging bar (D10): GitHub Actions CI + badge, test count, live demo URL, one-command setup | subagent | WS2, WS5 | todo | `.github/workflows/`, `deploy/` |
@@ -52,6 +52,8 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | Nov 27 | WS1 done: Flagsmith 2.295.2 live at reins-flagsmith.fly.dev (sjc, MPG Basic). Q1–Q6 answered (docs/infra.md). SPEC updated: control value uses reserved key `control`; experiments use a hidden segment (env weights don't affect them; guard completes the experiment with decision control); Feature Health works on OSS. WS4 + WS7 told. |
 | Nov 27 | WS4 re-review: 15/17 fixed; NEW HIGH cross-site prompt stealing. Round 3 sent (+ control change, `api --input` create path, live E2E). |
 | Nov 28 | WS7 delivered: 17 tests; live setup-flags idempotent (ai_support_bot repaired to `control`/`candidate`); 2-min live simulate = 586 runs, warehouse events 9 → 2353. In review (glm-5-3). Follow-ups: example test expects default variant "baseline" (SDK now "control" via WS8a) — orchestrator fixes after WS8a lands; Production state of ai_support_bot still has old JSON. |
+| Nov 28 | WS8b done: self-hosted Langfuse 3.227.1 on Fly (web, worker, ClickHouse, Valkey, Tigris, MPG db), ~$43.50/mo; prompts/OTLP/scores verified live. Found self-hosted v3 rejects score arrays (Cloud requires them): orchestrator added auto-detect (array first, switch to single on that 400), test + LIVE verification against reins-langfuse (score stored). SDK 139 tests. |
+| Nov 28 | **M1 hit.** WS5 done: reins-control live (88 tests). Live proof: 5% canary → auto-rollback in 4 m 32 s on `quality 0.448 vs 0.881, threshold −0.10`, zero errors; weight 0, Flagsmith `unhealthy` tag, audit; candidate starved for the remaining 12-min run (30 runs total). D4 403 shown. In review. |
 | Nov 28 | WS6 console dispatched early against docs/control-api.md (WS5 still running its live E2E). Separate workspace package to avoid file conflicts. Note for WS5 review: stray `.e2e-rollout-id` at repo root. |
 | Nov 28 | WS7 fixes done (32 tests; offline + force-variant demo aid; safe re-runnable setup-flags). SDK gap closed by orchestrator: `run.end({ latencyMs })` override so judge time never hits the latency guardrail (SDK 138 tests). Secret scan clean (only public URLs). Committed. |
 | Nov 28 | WS8a review: HIGH — scores POSTed one object per request but `CreateScoresRequest` is an array (verified in openapi.yml myself); 207 partial success unhandled. Orchestrator fixed both (array batch, 207 logged, never retried) + doc wording (OTLP needs self-hosted ≥ 3.22.0). 137/137. Committed. Ingestion-sunset claim verified true. |

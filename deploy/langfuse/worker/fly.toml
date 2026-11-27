@@ -1,0 +1,33 @@
+# Langfuse Worker (event processing + ClickHouse migrations). Internal-only.
+# Deploy AFTER reins-langfuse-web (web applies the Postgres schema on boot).
+# Deploy: fly deploy -c deploy/langfuse/worker/fly.toml
+
+app = "reins-langfuse-worker"
+primary_region = "sjc"
+
+[build]
+  image = "langfuse/langfuse-worker:3.227.1"
+
+[env]
+  NEXTAUTH_URL = "https://reins-langfuse.fly.dev"
+  TELEMETRY_ENABLED = "false"
+  LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES = "false"
+  CLICKHOUSE_MIGRATION_URL = "clickhouse://reins-langfuse-clickhouse.internal:9000"
+  CLICKHOUSE_URL = "http://reins-langfuse-clickhouse.internal:8123"
+  CLICKHOUSE_USER = "clickhouse"
+  CLICKHOUSE_CLUSTER_ENABLED = "false"
+  REDIS_CONNECTION_STRING = "redis://:539d30085d2cc5fd5e3a7631066cd274@reins-langfuse-valkey.internal:6379"
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET = "reins-langfuse-events"
+  LANGFUSE_S3_EVENT_UPLOAD_REGION = "auto"
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT = "https://fly.storage.tigris.dev"
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE = "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX = "events/"
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET = "reins-langfuse-events"
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION = "auto"
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT = "https://fly.storage.tigris.dev"
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE = "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX = "media/"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "2gb"

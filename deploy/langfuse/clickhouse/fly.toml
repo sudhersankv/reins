@@ -1,0 +1,24 @@
+# ClickHouse for Langfuse observability data. Internal-only — no public service;
+# reachable at reins-langfuse-clickhouse.internal:8123 (HTTP) and :9000 (native).
+# The official image's docker_related_config.xml already listens on :: .
+# The entrypoint (root) chowns the mounted volume, then drops to the clickhouse user.
+# Deploy: fly deploy -c deploy/langfuse/clickhouse/fly.toml
+
+app = "reins-langfuse-clickhouse"
+primary_region = "sjc"
+
+[build]
+  image = "clickhouse/clickhouse-server:25.10.7"
+
+[env]
+  CLICKHOUSE_DB = "default"
+  CLICKHOUSE_USER = "clickhouse"
+  CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT = "1"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "2gb"
+
+[mounts]
+  source = "clickhouse_data"
+  destination = "/var/lib/clickhouse"

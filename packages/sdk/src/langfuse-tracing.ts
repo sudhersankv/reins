@@ -201,6 +201,9 @@ export function langfuseTracing(opts: LangfuseTracingOptions): LangfuseTracing {
   const logger = opts.logger ?? console;
   const timeoutMs = opts.requestTimeoutMs ?? 10_000;
   let unauthorised = false;
+  // Langfuse Cloud's current API takes an array of scores; self-hosted v3 (verified on 3.227.1)
+  // takes one object per request. Start with the array and switch once on that exact 400.
+  let scoreMode: "batch" | "single" = "batch";
 
   const senderOpts = {
     flushIntervalMs: opts.flushIntervalMs ?? 5_000,
@@ -221,7 +224,13 @@ export function langfuseTracing(opts: LangfuseTracingOptions): LangfuseTracing {
     send: (scores, signal) => postScores(scores, signal),
   });
 
-  async function post(url: string, body: unknown, signal: AbortSignal, extraHeaders?: Record<string, string>): Promise<SendOutcome> {
+  async function post(
+    url: string,
+    body: unknown,
+    signal: AbortSignal,
+    extraHeaders?: Record<string, string>,
+    onClientError?: (status: number, text: string) => SendOutcome | undefined,
+  ): Promise<SendOutcome> {
     let response: Response;
     try {
       response = await fetchImpl(url, {
@@ -261,6 +270,13 @@ export function langfuseTracing(opts: LangfuseTracingOptions): LangfuseTracing {
         reason: `langfuse POST returned status ${response.status}`,
       };
     }
+    if (onClientError) {
+      const text = await response.text().catch(() => "");
+      const handled = onClientError(response.status, text);
+      if (handled) {
+        return handled;
+      }
+    }
     return { status: "drop", reason: `langfuse rejected the batch with status ${response.status}` };
   }
 
@@ -281,8 +297,30 @@ export function langfuseTracing(opts: LangfuseTracingOptions): LangfuseTracing {
   }
 
   async function postScores(scores: ScoreBody[], signal: AbortSignal): Promise<SendOutcome> {
-    // CreateScoresRequest is an array of scores (openapi.yml); one request per batch.
-    return post(`${base}/api/public/scores`, scores, signal);
+    const url = `${base}/api/public/scores`;
+    if (scoreMode === "batch") {
+      let switched = false;
+      const outcome = await post(url, scores, signal, undefined, (status, text) => {
+        if (status === 400 && /expected object/i.test(text)) {
+          switched = true;
+          return { status: "sent" };
+        }
+        return undefined;
+      });
+      if (!switched) {
+        return outcome;
+      }
+      scoreMode = "single";
+      logger.info?.("reins: this Langfuse takes one score per request; switching score mode");
+    }
+    // Score ids are deterministic, so a resend after a partial failure overwrites, not duplicates.
+    for (const score of scores) {
+      const outcome = await post(url, score, signal);
+      if (outcome.status !== "sent") {
+        return outcome;
+      }
+    }
+    return { status: "sent" };
   }
 
   const hook = ((run: RunRecord, cfg: AIConfig, io?: RunIO): void => {

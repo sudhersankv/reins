@@ -1,0 +1,21 @@
+# Valkey (Redis-compatible queue/cache) for Langfuse. Internal-only — no public
+# service; reachable at reins-langfuse-valkey.internal:6379 from other apps in the org.
+# Password comes from the REDIS_AUTH Fly secret and is expanded by the shell.
+# Deploy: fly deploy -c deploy/langfuse/valkey/fly.toml
+
+app = "reins-langfuse-valkey"
+primary_region = "sjc"
+
+[build]
+  image = "valkey/valkey:8.1-alpine"
+
+[processes]
+  app = "sh -c 'exec valkey-server --requirepass \"$REDIS_AUTH\" --maxmemory-policy noeviction --appendonly yes --dir /data'"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+[mounts]
+  source = "valkey_data"
+  destination = "/data"

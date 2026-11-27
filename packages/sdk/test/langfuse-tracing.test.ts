@@ -235,6 +235,30 @@ describe("langfuseTracing", () => {
     expect(body.metadata["prompt_ref"]).toBe("support_bot@3");
   });
 
+  it("switches to one score per request when Langfuse rejects the array (self-hosted v3)", async () => {
+    const { tracing, calls } = makeTracing((call) => {
+      if (call.url.endsWith("/api/public/scores") && Array.isArray(call.body)) {
+        return {
+          status: 400,
+          body: { message: "Invalid request data", error: [{ expected: "object", message: "Invalid input: expected object, received array" }] },
+        };
+      }
+      return ok();
+    });
+
+    tracing(makeRecord({ id: "run-1", score: 0.9 }), makeCfg());
+    tracing(makeRecord({ id: "run-2", score: 0.4 }), makeCfg());
+    await tracing.flush();
+    tracing(makeRecord({ id: "run-3", score: 0.7 }), makeCfg());
+    await tracing.flush();
+
+    const bodies = scoreCalls(calls).map((c) => c.body);
+    expect(Array.isArray(bodies[0])).toBe(true); // first attempt: array
+    const singles = bodies.slice(1) as Array<{ id: string }>;
+    expect(singles.every((b) => !Array.isArray(b))).toBe(true); // then single objects, and it stays switched
+    expect(singles.map((b) => b.id)).toEqual(["run-1-quality", "run-2-quality", "run-3-quality"]);
+  });
+
   it("marks failed runs as ERROR and omits the session attribute without a session", async () => {
     const { tracing, calls } = makeTracing(ok);
 

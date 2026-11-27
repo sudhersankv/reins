@@ -1,0 +1,55 @@
+# Langfuse Web (UI + public API). Public https at https://reins-langfuse.fly.dev.
+# Applies Postgres migrations and headless-initialises the org/project/keys on boot.
+# Deploy FIRST (before the worker).
+# Deploy: fly deploy -c deploy/langfuse/web/fly.toml
+
+app = "reins-langfuse"
+primary_region = "sjc"
+
+[build]
+  image = "langfuse/langfuse:3.227.1"
+
+[env]
+  NEXTAUTH_URL = "https://reins-langfuse.fly.dev"
+  TELEMETRY_ENABLED = "false"
+  LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES = "false"
+  AUTH_DISABLE_SIGNUP = "true"
+  LANGFUSE_INIT_ORG_ID = "reins"
+  LANGFUSE_INIT_ORG_NAME = "Reins"
+  LANGFUSE_INIT_PROJECT_ID = "reins-demo"
+  LANGFUSE_INIT_PROJECT_NAME = "Reins Demo"
+  LANGFUSE_INIT_USER_EMAIL = "admin@reins.dev"
+  LANGFUSE_INIT_USER_NAME = "Reins Admin"
+  CLICKHOUSE_MIGRATION_URL = "clickhouse://reins-langfuse-clickhouse.internal:9000"
+  CLICKHOUSE_URL = "http://reins-langfuse-clickhouse.internal:8123"
+  CLICKHOUSE_USER = "clickhouse"
+  CLICKHOUSE_CLUSTER_ENABLED = "false"
+  REDIS_CONNECTION_STRING = "redis://:539d30085d2cc5fd5e3a7631066cd274@reins-langfuse-valkey.internal:6379"
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET = "reins-langfuse-events"
+  LANGFUSE_S3_EVENT_UPLOAD_REGION = "auto"
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT = "https://fly.storage.tigris.dev"
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE = "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX = "events/"
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET = "reins-langfuse-events"
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION = "auto"
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT = "https://fly.storage.tigris.dev"
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE = "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX = "media/"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "120s"
+    interval = "30s"
+    method = "GET"
+    timeout = "10s"
+    path = "/api/public/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "2gb"

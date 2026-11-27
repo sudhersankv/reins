@@ -222,3 +222,106 @@ Dashboard equivalent: Environment Settings → Warehouse → "Flagsmith database
 - SPEC §3 control `"variant": "baseline"`: must be `"control"` — see Q1.
 - Research note "CLI: `api <path>` for anything else": correct — the v2 CLI also needs `--api-url <bare host>`
   and project/env context (`-p "Reins Demo" -e <client key>` or `flagsmith.json`).
+
+---
+
+# Langfuse (self-hosted) — added by WS8b (2026-11-27)
+
+Fully self-hosted Langfuse v3 for the "prompts and traces never leave our infrastructure" demo story.
+UI + public API: **https://reins-langfuse.fly.dev** (org `reins`, project `reins-demo`).
+
+## Architecture
+
+```
+SDKs / Reins ──https──► reins-langfuse.fly.dev        (langfuse/langfuse:3.227.1, web: UI + public API)
+                              │  /api/public/* (incl. /otel/v1/traces, /scores, /v2/prompts)
+                              ▼
+   ┌───────────────┬──────────────────┬───────────────────────┬──────────────────────┐
+   │ reins-pg      │ reins-langfuse-  │ reins-langfuse-       │ Tigris bucket        │
+   │ db "langfuse" │ clickhouse       │ valkey                │ reins-langfuse-events│
+   │ user langfuse │ 25.10.7, 2GB,    │ 8.1-alpine, 512MB,    │ fly.storage.tigris.  │
+   │ (direct, TLS) │ 10GB volume      │ 1GB vol, AOF,         │ dev, path-style      │
+   │               │ .internal:8123   │ noeviction            │ events/ + media/     │
+   │               │   :9000          │ .internal:6379        │                      │
+   └───────────────┴──────────────────┴───────────────────────┴──────────────────────┘
+                              ▲
+              reins-langfuse-worker (langfuse/langfuse-worker:3.227.1, 2GB, internal)
+              consumes the BullMQ queue: S3 event files → ClickHouse; CH migrations on boot
+```
+
+Ingestion path: web writes event files to Tigris → BullMQ job in Valkey → worker reads the file,
+parses, writes to ClickHouse. Prompts/projects/API keys live in Postgres (cached in Valkey).
+
+## Deployed artefacts, versions, sizes, cost (sjc)
+
+| Component | Version | Size | Est. $/mo* |
+|---|---|---|---|
+| `reins-langfuse` (web) | langfuse/langfuse:**3.227.1** | shared-cpu-1x 2GB ×1 | ~12.70 |
+| `reins-langfuse-worker` | langfuse/langfuse-worker:**3.227.1** | shared-cpu-1x 2GB ×1 (+1 standby) | ~12.70 |
+| `reins-langfuse-clickhouse` | clickhouse/clickhouse-server:**25.10.7** | shared-cpu-1x 2GB ×1, 10GB vol | ~14.20 |
+| `reins-langfuse-valkey` | valkey/valkey:**8.1-alpine** (8.1.12) | shared-cpu-1x 512MB ×1, 1GB vol | ~3.85 |
+| Postgres `langfuse` db/user | PG 16.16 | on existing `reins-pg` ($38/mo shared with Flagsmith) | +0 |
+| Tigris `reins-langfuse-events` | — | 5GB free tier; demo traffic negligible | ~0 |
+| **Total new spend** | | | **≈ $43.50/mo** |
+
+\* using Fly's published iad/ewr machine prices ($6.70/1GB, $3.69/512MB, +$6/GB extra RAM,
+$0.15/GB volume); sjc may differ slightly. Standby machine bills only rootfs (~$0.10).
+Web was scaled to 1 machine after first deploy (`fly scale count 1 -a reins-langfuse`).
+
+## Operations
+
+```powershell
+fly deploy -c deploy/langfuse/web/fly.toml        # web (PG migrations + headless init on boot)
+fly deploy -c deploy/langfuse/worker/fly.toml     # worker (CH migrations on boot)
+fly deploy -c deploy/langfuse/clickhouse/fly.toml # ClickHouse
+fly deploy -c deploy/langfuse/valkey/fly.toml     # Valkey
+fly logs -a reins-langfuse-worker                 # ingestion/migration logs
+```
+
+Full deploy order and per-component notes: `deploy/langfuse/README.md`.
+
+## Gotchas (verified on the live instance)
+
+1. **Deploy web before worker.** Web applies the Postgres schema (Prisma, 425 migrations) on first
+   boot; the worker's ClickHouse migrations and background migrations need that schema present.
+2. **Both web machines ran migrations concurrently** on first deploy; second saw "No pending
+   migrations" — safe, but expect it when scaling from 0.
+3. **One-shot `Redis error connect ETIMEDOUT` per machine at first boot** (DNS propagation);
+   ioredis recovers and does not recur. Valkey's `.internal` name and TCP path verified.
+4. **BusyBox `nc`/`wget` quirks** when probing from inside machines (no `--password` for wget;
+   use `?user=&password=` query params against ClickHouse HTTP).
+5. **Sign-up page still renders** with `AUTH_DISABLE_SIGNUP=true`, but POSTing to
+   `/api/auth/signup` returns `422 {"message":"Sign up is disabled."}`. Login unaffected.
+6. **`fly storage create` attaches creds to ONE app.** For multi-app buckets, copy the printed
+   Tigris creds into the other apps' secrets with the Langfuse names
+   (`LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID` / `..._SECRET_ACCESS_KEY`, same for MEDIA).
+7. **ClickHouse needs ≥2GB** on Fly (2GB floor from the brief held; idle RSS ~1.1GB after boot).
+8. **v3.227.1 accepts the `x-langfuse-ingestion-version: 4` header** — traces arrive and are
+   queryable within seconds. (The header is a v4 "real-time ingestion" toggle; on v3 it is
+   accepted and ingestion is already near-real-time. Keep sending it: it's harmless here and
+   required when upgrading to v4.)
+
+## Verified API calls (evidence: C:\Users\kvsud\AppData\Local\Temp\opencode\ws8b-probe\evidence-ws8b.json)
+
+1. **Login**: `GET /api/auth/csrf` → `POST /api/auth/callback/credentials` (email+password+csrfToken)
+   → 302 to app root (success). Signup blocked (see gotcha #5).
+2. **Prompts**: `POST /api/public/v2/prompts` (basic auth pk:sk) with
+   `{name:"support_bot", type:"text", prompt:<md>, labels:["production",...]}` → 201 `version: 1`;
+   second post → `version: 2`. Read back exactly:
+   `GET /api/public/v2/prompts/support_bot?version=2` → 200 with full text, labels, config.
+   Prompt response shape: flat object `{name, version, prompt (string for type text), labels, config, ...}`.
+3. **OTLP**: `POST /api/public/otel/v1/traces` with headers `Authorization: Basic base64(pk:sk)`,
+   `Content-Type: application/json`, `x-langfuse-ingestion-version: 4` and a standard OTLP/JSON
+   `resourceSpans` body → 200 (`otel-ingestion-job`, S3 file key under `events/otel/...`).
+   `langfuse.observation.type: "generation"`, `.model.name`, `.input/.output`, `.usage_details`,
+   and trace-level `langfuse.trace.name` / `langfuse.user.id` / `langfuse.session.id` all mapped
+   correctly. Read back: `GET /api/public/traces/{traceId}` → 200 with the GENERATION observation.
+4. **Scores**: `POST /api/public/scores` `{traceId, name, value, comment, dataType:"NUMERIC"}` →
+   200 `{id}`; visible via `GET /api/public/scores?traceId=...` within ~10–60 s (async pipeline —
+   scores lag traces slightly; poll rather than assume synchronous).
+
+**SDK-assumption check**: OTLP endpoint exists since v3.22.0 — v3.227.1 OK. Prompt v2 API shape
+matches expectations (`prompt` is a string for text prompts). Scores API is the classic v3 shape.
+No contradictions found. Note for the Reins SDK: scores/traces are **not** synchronous on read —
+build in a short poll when asserting on them.
+
