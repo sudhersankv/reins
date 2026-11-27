@@ -1,0 +1,48 @@
+# Self-hosted open-source Flagsmith on Fly.io (Track 03).
+# Pinned official image — do NOT switch to `latest`.
+# Deploy:  fly deploy -c deploy/flagsmith/fly.toml
+# Secrets: fly secrets set -c deploy/flagsmith/fly.toml DATABASE_URL=... DJANGO_SECRET_KEY=... WAREHOUSE_CREDENTIALS_SECRET=...
+
+app = "reins-flagsmith"
+primary_region = "sjc"
+
+[build]
+  image = "flagsmith/flagsmith:2.295.2"
+
+[deploy]
+  release_command = "migrate"
+
+[processes]
+  app = "serve"
+  worker = "run-task-processor"
+
+[env]
+  ENVIRONMENT = "production"
+  DJANGO_ALLOWED_HOSTS = "*"
+  FLAGSMITH_DOMAIN = "reins-flagsmith.fly.dev"
+  DJANGO_CSRF_TRUSTED_ORIGINS = "https://reins-flagsmith.fly.dev"
+  USE_POSTGRES_FOR_ANALYTICS = "true"
+  TASK_RUN_METHOD = "TASK_PROCESSOR"
+  PROMETHEUS_ENABLED = "true"
+  EXPERIMENTATION_ENABLED = "true"
+  # Unified image: frontend served by the same container, relative API path.
+  API_URL = "/api/v1/"
+
+[http_service]
+  internal_port = 8000
+  processes = ["app"]
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "60s"
+    interval = "30s"
+    method = "GET"
+    timeout = "10s"
+    path = "/health/liveness/"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

@@ -18,7 +18,7 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 
 | ID | Workstream | Owner | Depends on | Status | Output |
 |---|---|---|---|---|---|
-| WS1 | Infra: Flagsmith + Postgres on Fly, verify §9 questions | subagent (kimi-k3) | — | in progress | `deploy/flagsmith/`, `docs/infra.md`, `.env.local` |
+| WS1 | Infra: Flagsmith + Postgres on Fly, verify §9 questions | subagent (kimi-k3) | — | done | `deploy/flagsmith/`, `docs/infra.md`, `.env.local` |
 | WS2 | SDK core (`packages/sdk`) | subagent (kimi-k3) | SPEC §3–4 | done (115 tests) | package + tests + `packages/sdk/README.md` |
 | WS3 | Competitor watch (recurring: v1 done Nov 27; next runs at M1, M2, and Nov 29 10:00 IST) | subagent (kimi-k3) | — | done (v1) | `docs/research/competitors.md` |
 | WS4 | Track 04 skill draft | subagent (kimi-k3) | SPEC §3, §6 | in progress | `skills/migrate-ai-config-to-flagsmith/` |
@@ -49,5 +49,9 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | Nov 27 | WS2 delivered: `@flagsmith/nodejs` 9.5.0, events default "http" (SDK defaults to Cloud events URL, #332 confirmed in source). 98/98 tests, typecheck + build verified. In review (glm-5-3). WS7 dispatched. |
 | Nov 27 | WS2 review: ship after fixes (HIGH: unbounded buffers / no 2 MiB chunking; raw NUL bytes in reins.ts). Never-throws, traversal, wire format all verified. Sent back with 13 fixes; `langfuse` option stays a documented no-op until WS8. |
 | Nov 27 | WS2 fixes verified by orchestrator: 115/115 tests, typecheck clean, no control bytes. Committed. TODO: add `repository` to packages/sdk/package.json once the GitHub repo exists. |
+| Nov 27 | WS1 done: Flagsmith 2.295.2 live at reins-flagsmith.fly.dev (sjc, MPG Basic). Q1–Q6 answered (docs/infra.md). SPEC updated: control value uses reserved key `control`; experiments use a hidden segment (env weights don't affect them; guard completes the experiment with decision control); Feature Health works on OSS. WS4 + WS7 told. |
+| Nov 27 | WS4 re-review: 15/17 fixed; NEW HIGH cross-site prompt stealing. Round 3 sent (+ control change, `api --input` create path, live E2E). |
+| Nov 27 | WS8a Langfuse adapter dispatched to the WS2 worker (prompts by version + tracing, direct REST, captureIO off by default). |
+| Nov 27 | WS4 fixes delivered: 16/16 tests (verified). Re-review by the original reviewer in progress. Open: PS 5.1 native-arg quoting of inline JSON. |
 | Nov 27 | WS4 review: ship after fixes (4 HIGH: `--value @file` not real, unkeyed variants, PS 5.1 UTF-16 crash, interpolated prompts). Sent back with 17 fixes. Ruling: SPEC §3 `prompt` stays required; prompt-less call sites listed as skipped. |
 | Nov 27 | WS3 v1 delivered: idea uncontested; top threats turnout, flag-circuit-breaker, ship-safely (spot-checked). D10 recorded. |
