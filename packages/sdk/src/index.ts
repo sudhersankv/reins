@@ -33,6 +33,16 @@ export {
 export type { FlagsmithBackend, FlagsmithBackendOptions } from "./flagsmith.js";
 export { BatchSender, linkSignals } from "./batch.js";
 export type { BatchSenderOptions, SendOutcome } from "./batch.js";
+export {
+  chainPrompts,
+  chatMessagesToText,
+  langfuseAuthHeader,
+  langfuseBaseUrl,
+  langfusePrompts,
+} from "./langfuse.js";
+export type { LangfuseConnection, LangfusePromptsOptions } from "./langfuse.js";
+export { langfuseTracing } from "./langfuse-tracing.js";
+export type { LangfuseTracing, LangfuseTracingOptions } from "./langfuse-tracing.js";
 export type {
   AIConfig,
   AIPrompt,
@@ -49,6 +59,7 @@ export type {
   Reins,
   ReinsConfig,
   RunHandle,
+  RunIO,
   RunResult,
   TraceHook,
   TraitValue,

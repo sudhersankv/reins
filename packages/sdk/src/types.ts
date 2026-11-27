@@ -20,6 +20,9 @@ export interface PromptStore {
 export interface Prompt {
   ref: string;
   text: string;
+  /** Set when the prompt was resolved from Langfuse: lets tracing link generations to the
+   *  Langfuse prompt version (`langfuse.observation.prompt.name` / `.version`). */
+  langfuse?: { name: string; version: number };
 }
 
 /** A prompt resolved for an AI config, with templating bound to the SDK's strictRender setting. */
@@ -105,8 +108,14 @@ export interface EventSink {
   close(timeoutMs?: number): Promise<void>;
 }
 
+/** Raw LLM input/output texts, forwarded to trace hooks only when `captureIO` is enabled. */
+export interface RunIO {
+  input?: unknown;
+  output?: unknown;
+}
+
 /** Called once per completed run, after the run record is built. Errors are logged and swallowed. */
-export type TraceHook = (run: RunRecord, cfg: AIConfig) => void | Promise<void>;
+export type TraceHook = (run: RunRecord, cfg: AIConfig, io?: RunIO) => void | Promise<void>;
 
 export interface ReinsConfig {
   /**
@@ -133,10 +142,18 @@ export interface ReinsConfig {
     fetch?: typeof fetch;
   };
   /**
-   * Reserved for the Langfuse adapter (WS8). Currently a **no-op**: setting it only logs a
-   * one-time info message. Use `onRun` to tag traces today.
+   * Langfuse tracing. When set, every completed run produces a Langfuse trace + generation
+   * (via the OTLP endpoint), plus a `quality` score when the run has one. `baseUrl` points at
+   * Langfuse Cloud (EU default) or a self-hosted instance. `captureIO` also lets
+   * `run.end({ input, output })` forward raw texts to trace hooks — OFF by default (privacy).
    */
-  langfuse?: { publicKey?: string; secretKey?: string; baseUrl?: string };
+  langfuse?: {
+    publicKey: string;
+    secretKey: string;
+    baseUrl?: string;
+    captureIO?: boolean;
+    fetch?: typeof fetch;
+  };
   /** Optional hook called with every completed run record (e.g. to tag Langfuse traces). */
   onRun?: TraceHook;
   /**
@@ -186,7 +203,7 @@ export interface AIConfig {
   key: string;
   /** Flagsmith feature name, e.g. "ai_support_bot". */
   feature: string;
-  /** Variant label from the flag value, or "baseline" when `source` is "default". */
+  /** Variant label from the flag value, or "control" when `source` is "default". */
   variant: string;
   model: string;
   params: Record<string, unknown>;
@@ -213,6 +230,10 @@ export interface RunResult {
   error?: boolean;
   /** Quality score 0..1. */
   score?: number;
+  /** Raw LLM input (text or messages). Forwarded to trace hooks only when `captureIO` is on. */
+  input?: unknown;
+  /** Raw LLM output text. Forwarded to trace hooks only when `captureIO` is on. */
+  output?: unknown;
 }
 
 export interface Reins {

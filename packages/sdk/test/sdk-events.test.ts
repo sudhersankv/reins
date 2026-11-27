@@ -161,7 +161,7 @@ describe("FlagsmithFlagSource with the real SDK", () => {
 
     const cfg = await reins.get("support_bot", { identity: "user_42" });
     expect(cfg.source).toBe("default");
-    expect(cfg.variant).toBe("baseline");
+    expect(cfg.variant).toBe("control");
     await reins.close();
   });
 

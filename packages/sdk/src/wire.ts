@@ -13,7 +13,7 @@ export interface RunRecord {
   config_key: string;
   /** Flagsmith feature name, e.g. "ai_support_bot". */
   feature: string;
-  /** Variant label: the multivariate option key, or "baseline" for code defaults. */
+  /** Variant label: the multivariate option key, or "control" for code defaults. */
   variant: string;
   /** Deployment environment name, e.g. "development". Configurable in ReinsConfig. */
   environment: string;

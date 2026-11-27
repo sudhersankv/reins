@@ -29,14 +29,14 @@ const reins = createReins({
     support_bot: { model: "anthropic/claude-haiku-4-5", prompt: "support_bot@1", params: { temperature: 0.3 } },
   },
   collector: { url: "https://reins-control.fly.dev", apiKey: process.env.REINS_COLLECTOR_KEY },  // optional
-  langfuse: { publicKey, secretKey, baseUrl },          // optional (reserved; use onRun today)
+  langfuse: { publicKey, secretKey, baseUrl },          // optional: trace every run to Langfuse
   sessionTtlMs: 30 * 60_000,
   logger: console,
 });
 
 const cfg = await reins.get("support_bot", { identity: "user_42", sessionId: "conv_9", traits: { plan: "pro" } });
 // cfg = {
-//   key: "support_bot", feature: "ai_support_bot", variant: "baseline",
+//   key: "support_bot", feature: "ai_support_bot", variant: "control",
 //   model, params, prompt: { ref: "support_bot@1", text, render(vars) },
 //   source: "flagsmith" | "default", inExperiment: boolean, runId
 // }
@@ -57,7 +57,7 @@ One Flagsmith feature per AI config, named `ai_<config_key>` (e.g. `ai_support_b
 ```json
 {
   "reins": 1,
-  "variant": "baseline",
+  "variant": "control",
   "model": "anthropic/claude-haiku-4-5",
   "prompt": "support_bot@1",
   "params": { "temperature": 0.3, "max_tokens": 400 }
@@ -85,7 +85,9 @@ One Flagsmith feature per AI config, named `ai_<config_key>` (e.g. `ai_support_b
 | Events API refuses the key (401/403) | Logged once, events no longer sent |
 | Collector down / refuses key | Same policy: retry, keep-on-unavailable, drop on rejection, latch on 401/403 |
 | Buffer full (default 1 000 items) | Oldest item dropped with a rate-limited warning (or a flush is triggered) |
-| `onRun` / Langfuse hook throws | Logged, swallowed |
+| `onRun` / Langfuse hook throws | Logged, swallowed; other hooks still run |
+| Langfuse down (prompts) | `chainPrompts` falls back to the secondary store; without a chain, code defaults |
+| Langfuse down (tracing) | Traces buffered (capped), retried, kept while unavailable; refused keys (401/403) latch |
 
 Nothing network-related ever throws into your application. LLM calls keep working when every
 remote service is down.
@@ -154,8 +156,8 @@ never leave for `flagsmith.com`.
 | `maxRetries` | `3` | attempts per batch before keep/drop |
 | `maxBuffer` | `1_000` | max buffered items per sink; oldest dropped past this |
 | `strictRender` | `NODE_ENV !== "production"` | throw on missing `{{vars}}` |
-| `onRun` | none | `(record: RunRecord, cfg) => void` hook (Langfuse adapter seam) |
-| `langfuse` | — | **reserved, currently a no-op** (logs once); use `onRun` to tag traces today |
+| `onRun` | none | `(record: RunRecord, cfg, io?) => void` hook, runs alongside Langfuse tracing |
+| `langfuse` | — | `{ publicKey, secretKey, baseUrl?, captureIO?, fetch? }`: trace runs to Langfuse (below) |
 | `logger` | `console` | any `{ debug, info, warn, error }` |
 | `flagSource`, `eventSink` | Flagsmith backend | advanced: inject alternative backends |
 
@@ -185,6 +187,68 @@ Reads `prompts/<name>/<version>.md` for a ref `name@version`, caching contents. 
 
 Replaces `{{variable}}` placeholders. Missing variables throw when `strictRender` is on (default
 outside production), and render as empty strings otherwise.
+
+## Langfuse
+
+Reins integrates with Langfuse (Cloud or self-hosted via `baseUrl`) in two independent ways —
+the combination Flagsmith's own blog recommends: prompts in a prompt manager, the flag picks the
+version, every run is traced with its variant.
+
+### Prompts from Langfuse: `langfusePrompts` + `chainPrompts`
+
+```ts
+import { chainPrompts, createReins, gitPrompts, langfusePrompts } from "reins";
+
+const reins = createReins({
+  // ...
+  prompts: chainPrompts(
+    langfusePrompts({ baseUrl: "https://cloud.langfuse.com", publicKey, secretKey }),
+    gitPrompts({ dir: "./prompts" }),   // fallback while Langfuse is down
+  ),
+});
+```
+
+- Ref `name@3` fetches **version 3**; `name@production` fetches the **label**. Folder names
+  (`folder/name@1`) work.
+- Text prompts come back as-is. **Chat prompts are flattened** into `system:\n…` / `user:\n…`
+  blocks (Langfuse placeholder messages become `[placeholder: name]`) so the `Prompt.text` +
+  `render()` contract keeps working; `{{variables}}` inside contents are rendered as usual.
+- Responses are cached for `cacheTtlMs` (default 60 s) and carry their Langfuse name/version so
+  tracing can link generations to the prompt version.
+- Failures never throw into your app: with `chainPrompts` the secondary store takes over; without
+  a chain, the flag-resolved prompt falls back to your code defaults.
+
+### Tracing to Langfuse: the `langfuse` config (or `langfuseTracing` standalone)
+
+```ts
+const reins = createReins({
+  // ...
+  langfuse: {
+    publicKey: process.env.LANGFUSE_PUBLIC_KEY!,
+    secretKey: process.env.LANGFUSE_SECRET_KEY!,
+    baseUrl: "https://cloud.langfuse.com",  // or your self-hosted instance
+    captureIO: false,                        // default — see privacy note
+  },
+});
+```
+
+Every `run.end()` produces one Langfuse **generation** via the OTLP endpoint
+(`POST {baseUrl}/api/public/otel/v1/traces`, `x-langfuse-ingestion-version: 4`) with the model,
+token usage, cost, latency, error status, tags `[feature, "variant:<key>"]` and metadata
+(`reins_variant`, `reins_feature`, `flagsmith_identity_hash`, `prompt_ref`, `source`). A run with
+a `score` also posts a NUMERIC `quality` score (`POST /api/public/scores`) linked to the trace.
+When the prompt came from `langfusePrompts`, the generation links to the Langfuse prompt version
+(`langfuse.observation.prompt.name` / `.version`).
+
+The legacy `/api/public/ingestion` batch API is deliberately **not** used: it is sunset on
+Langfuse Cloud and unavailable on self-hosted v4.
+
+**Privacy:** raw identities never leave your process (`user.id` is the SHA-256 identity hash), and
+raw LLM input/output texts are **not** captured unless you opt in with `captureIO: true` — only
+then does `run.end({ input, output })` forward them to trace hooks.
+
+`langfuseTracing({...})` is exported standalone (same options plus `environment`, `fetch`,
+buffering knobs) and implements the `onRun` hook contract with `flush()` / `close(timeoutMs)`.
 
 ## Development
 

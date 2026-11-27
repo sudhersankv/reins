@@ -82,7 +82,7 @@ describe("reins.get()", () => {
     const cfg = await reins.get("support_bot", { identity: "user_42" });
 
     expect(cfg.source).toBe("default");
-    expect(cfg.variant).toBe("baseline");
+    expect(cfg.variant).toBe("control");
     expect(cfg.model).toBe("anthropic/claude-haiku-4-5");
     expect(cfg.params).toEqual({ temperature: 0.3 });
     expect(cfg.prompt.ref).toBe("support_bot@1");
@@ -108,7 +108,7 @@ describe("reins.get()", () => {
     const cfg = await reins.get("support_bot", { identity: "user_42" });
 
     expect(cfg.source).toBe("default");
-    expect(cfg.variant).toBe("baseline");
+    expect(cfg.variant).toBe("control");
   });
 
   it("falls back to defaults with source 'default' when Flagsmith throws", async () => {
@@ -294,5 +294,35 @@ describe("reins.get()", () => {
     expect(first.variant).toBe("candidate"); // cfg keeps the value's label
     const mismatchWarnings = messages.warn.filter((m) => m.includes("does not match the Flagsmith option key"));
     expect(mismatchWarnings).toHaveLength(1);
+  });
+
+  it("handles the reserved control key without warnings (Flagsmith reports variant 'control')", async () => {
+    const { reins, messages } = setup(() => ({
+      enabled: true,
+      value: flagValue({ variant: "control" }),
+      inExperiment: false,
+      variantKey: "control", // the control value is reported under Flagsmith's reserved key
+    }));
+
+    const cfg = await reins.get("support_bot", { identity: "user_42" });
+
+    expect(cfg.source).toBe("flagsmith");
+    expect(cfg.variant).toBe("control");
+    expect(messages.warn.filter((m) => m.includes("does not match"))).toHaveLength(0);
+  });
+
+  it("handles a feature with no multivariate options (variantKey undefined) without warnings", async () => {
+    const { reins, messages } = setup(() => ({
+      enabled: true,
+      value: flagValue({ variant: "control" }),
+      inExperiment: false,
+      // no variantKey: the feature has only the control value, nothing to mismatch against
+    }));
+
+    const cfg = await reins.get("support_bot", { identity: "user_42" });
+
+    expect(cfg.source).toBe("flagsmith");
+    expect(cfg.variant).toBe("control");
+    expect(messages.warn.filter((m) => m.includes("does not match"))).toHaveLength(0);
   });
 });

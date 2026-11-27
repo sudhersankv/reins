@@ -3,7 +3,7 @@ import { parseAIConfigValue } from "../src/index.js";
 
 const valid = {
   reins: 1,
-  variant: "baseline",
+  variant: "control",
   model: "anthropic/claude-haiku-4-5",
   prompt: "support_bot@1",
   params: { temperature: 0.3, max_tokens: 400 },

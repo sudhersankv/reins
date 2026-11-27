@@ -27,20 +27,87 @@ describe("createReins", () => {
     expect(() => createReins({ defaults: { ...DEFAULTS } })).toThrow(/environmentKey/);
   });
 
-  it("accepts the reserved langfuse config as a no-op and says so once", async () => {
+  it("wires langfuse tracing from config: runs produce OTLP spans and scores", async () => {
     const flagSource = new FakeFlagSource();
     flagSource.handler = () => enabledFlag();
-    const { logger, messages } = createLogger();
+    const lfFetch = recordingFetch(() => ({ status: 200, body: {} }));
     const reins = createReins({
       flagSource,
       defaults: { ...DEFAULTS },
       prompts: gitPrompts({ dir: FIXTURE_PROMPTS }),
-      langfuse: { publicKey: "pk", secretKey: "sk", baseUrl: "https://langfuse.test" },
+      langfuse: { publicKey: "pk", secretKey: "sk", baseUrl: "https://lf.test", fetch: lfFetch.fetch },
+      logger: createLogger().logger,
+    });
+
+    const cfg = await reins.get("support_bot", { identity: "u" });
+    await cfg.startRun().end({ score: 0.5, input: "secret-in", output: "secret-out" });
+    await reins.flush();
+
+    const otel = lfFetch.calls.filter((c) => c.url === "https://lf.test/api/public/otel/v1/traces");
+    const scores = lfFetch.calls.filter((c) => c.url === "https://lf.test/api/public/scores");
+    expect(otel).toHaveLength(1);
+    expect(scores).toHaveLength(1);
+    // captureIO defaults to off: raw texts never leave the process.
+    const body = JSON.stringify(otel[0]!.body);
+    expect(body).not.toContain("secret-in");
+    expect(body).not.toContain("secret-out");
+    await reins.close();
+  });
+
+  it("forwards run IO to trace hooks only when captureIO is true", async () => {
+    const flagSource = new FakeFlagSource();
+    flagSource.handler = () => enabledFlag();
+    const lfFetch = recordingFetch(() => ({ status: 200, body: {} }));
+    const reins = createReins({
+      flagSource,
+      defaults: { ...DEFAULTS },
+      prompts: gitPrompts({ dir: FIXTURE_PROMPTS }),
+      langfuse: {
+        publicKey: "pk",
+        secretKey: "sk",
+        baseUrl: "https://lf.test",
+        fetch: lfFetch.fetch,
+        captureIO: true,
+      },
+      logger: createLogger().logger,
+    });
+
+    const cfg = await reins.get("support_bot", { identity: "u" });
+    await cfg.startRun().end({ input: "the question", output: "the answer" });
+    await reins.flush();
+
+    const body = JSON.stringify(lfFetch.calls[0]!.body);
+    expect(body).toContain("the question");
+    expect(body).toContain("the answer");
+    await reins.close();
+  });
+
+  it("runs a custom onRun hook alongside langfuse, isolating hook failures", async () => {
+    const flagSource = new FakeFlagSource();
+    flagSource.handler = () => enabledFlag();
+    const lfFetch = recordingFetch(() => ({ status: 200, body: {} }));
+    const { logger, messages } = createLogger();
+    const seen: RunRecord[] = [];
+    const reins = createReins({
+      flagSource,
+      defaults: { ...DEFAULTS },
+      prompts: gitPrompts({ dir: FIXTURE_PROMPTS }),
+      langfuse: { publicKey: "pk", secretKey: "sk", baseUrl: "https://lf.test", fetch: lfFetch.fetch },
+      onRun: (record) => {
+        seen.push(record);
+        throw new Error("custom hook boom");
+      },
       logger,
     });
+
     const cfg = await reins.get("support_bot", { identity: "u" });
-    expect(cfg.source).toBe("flagsmith");
-    expect(messages.info.filter((m) => m.includes("no-op"))).toHaveLength(1);
+    await cfg.startRun().end({ score: 0.9 });
+    await reins.flush();
+
+    expect(seen).toHaveLength(1);
+    expect(messages.warn.some((m) => m.includes("custom hook boom"))).toBe(true);
+    // Langfuse still got the run despite the custom hook throwing.
+    expect(lfFetch.calls.filter((c) => c.url.includes("/otel/"))).toHaveLength(1);
     await reins.close();
   });
 });

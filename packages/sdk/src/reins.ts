@@ -4,6 +4,7 @@ import { CollectorSink } from "./collector.js";
 import { ReinsError } from "./errors.js";
 import { NullEventSink } from "./events.js";
 import { createFlagsmithBackend } from "./flagsmith.js";
+import { langfuseTracing, type LangfuseTracing } from "./langfuse-tracing.js";
 import { TtlLruCache } from "./lru.js";
 import { gitPrompts, renderPrompt } from "./prompt.js";
 import { parseAIConfigValue } from "./config-value.js";
@@ -52,12 +53,14 @@ interface Deps {
   flagSource: FlagSource;
   eventSink: EventSink;
   collector?: CollectorSink;
+  tracing?: LangfuseTracing;
   promptStore: PromptStore;
   defaults: Record<string, DefaultAIConfig>;
   environment: string;
   sessionTtlMs: number;
   sessionCacheSize: number;
   strictRender: boolean;
+  captureIO: boolean;
   logger: Logger;
   onRun?: TraceHook;
   closeBackend: (timeoutMs?: number) => Promise<void>;
@@ -175,7 +178,7 @@ class ReinsImpl implements Reins {
       ctx,
       {
         source: "default",
-        variant: "baseline",
+        variant: "control",
         model: def.model,
         params: def.params ?? {},
         prompt,
@@ -239,6 +242,7 @@ class ReinsImpl implements Reins {
       prompt: {
         ref: resolved.prompt.ref,
         text: resolved.prompt.text,
+        ...(resolved.prompt.langfuse ? { langfuse: resolved.prompt.langfuse } : {}),
         render: (vars: Record<string, unknown>) =>
           renderPrompt(resolved.prompt.text, vars, { strict }),
       },
@@ -290,8 +294,13 @@ class ReinsImpl implements Reins {
           const record = this.buildRunRecord(cfg, internals, runId, latencyMs, result);
           this.deps.collector?.push(record);
           if (this.deps.onRun) {
+            // Raw IO texts are forwarded to trace hooks only when captureIO is enabled.
+            const io =
+              this.deps.captureIO && (result.input !== undefined || result.output !== undefined)
+                ? { input: result.input, output: result.output }
+                : undefined;
             try {
-              await this.deps.onRun(record, cfg);
+              await this.deps.onRun(record, cfg, io);
             } catch (err) {
               this.deps.logger.warn(`reins: onRun hook failed: ${errMessage(err)}`);
             }
@@ -400,6 +409,9 @@ class ReinsImpl implements Reins {
         .then(() => this.deps.collector?.flush())
         .catch(warn("the collector")),
       Promise.resolve()
+        .then(() => this.deps.tracing?.flush())
+        .catch(warn("langfuse")),
+      Promise.resolve()
         .then(() => this.deps.flagSource.flush?.())
         .catch(warn("the flag source")),
     ]);
@@ -420,6 +432,13 @@ class ReinsImpl implements Reins {
         await this.deps.collector.close(timeoutMs);
       } catch (err) {
         this.deps.logger.warn(`reins: error while closing the collector: ${errMessage(err)}`);
+      }
+    }
+    if (this.deps.tracing) {
+      try {
+        await this.deps.tracing.close(timeoutMs);
+      } catch (err) {
+        this.deps.logger.warn(`reins: error while closing langfuse tracing: ${errMessage(err)}`);
       }
     }
     this.sessions?.clear();
@@ -449,11 +468,36 @@ export function createReins(config: ReinsConfig): Reins {
   const strictRender = config.strictRender ?? process.env.NODE_ENV !== "production";
   const promptStore = config.prompts ?? gitPrompts({ dir: "./prompts" });
 
+  // Langfuse tracing composes with any custom onRun hook; each hook is isolated so one
+  // failing hook never blocks the others.
+  const hooks: TraceHook[] = [];
+  let tracing: LangfuseTracing | undefined;
   if (config.langfuse) {
-    logger.info(
-      "reins: the `langfuse` option is reserved for the upcoming adapter (WS8) and is currently a no-op; use `onRun` to tag traces today",
-    );
+    tracing = langfuseTracing({
+      ...config.langfuse,
+      environment,
+      logger,
+      flushIntervalMs,
+      maxAttempts,
+      maxBuffer,
+    });
+    hooks.push(tracing);
   }
+  if (config.onRun) {
+    hooks.push(config.onRun);
+  }
+  const onRun: TraceHook | undefined =
+    hooks.length === 0
+      ? undefined
+      : async (run, cfg, io) => {
+          for (const hook of hooks) {
+            try {
+              await hook(run, cfg, io);
+            } catch (err) {
+              logger.warn(`reins: onRun hook failed: ${errMessage(err)}`);
+            }
+          }
+        };
 
   let flagSource: FlagSource;
   let eventSink: EventSink;
@@ -504,14 +548,16 @@ export function createReins(config: ReinsConfig): Reins {
     flagSource,
     eventSink,
     collector,
+    tracing,
     promptStore,
     defaults,
     environment,
     sessionTtlMs,
     sessionCacheSize: config.sessionCacheSize ?? 10_000,
     strictRender,
+    captureIO: config.langfuse?.captureIO === true,
     logger,
-    onRun: config.onRun,
+    onRun,
     closeBackend,
   });
 }

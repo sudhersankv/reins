@@ -8,7 +8,7 @@ function record(overrides: Partial<RunRecord> = {}): RunRecord {
     id: "run-1",
     config_key: "support_bot",
     feature: "ai_support_bot",
-    variant: "baseline",
+    variant: "control",
     environment: "development",
     identity_hash: "a".repeat(64),
     session_id: null,
