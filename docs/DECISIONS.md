@@ -36,3 +36,9 @@ Other teams are watching public repos. Make it public on Nov 29 before submittin
 
 ## D9 — TypeScript everywhere, pnpm workspaces (Nov 27)
 Matches knock-knock. Package name `reins` is free on npm.
+
+## D10 — Position on AI-specific guardrails, not generic auto-rollback (Nov 27)
+Competitor watch v1 (docs/research/competitors.md): nobody does AI agent control, but `flag-circuit-breaker` already owns
+"auto kill switch on error spikes" and `turnout` (154 commits, deployed, 650+ tests) sets the Track 03 polish bar.
+So: the hero moment is a rollback triggered by **answer quality, cost or latency** (signals error rates never show), the
+README carries a differentiation table, and we match the packaging bar: live URL, one-command setup, CI badge, test count.
