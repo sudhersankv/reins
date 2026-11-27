@@ -1,0 +1,16 @@
+{
+  "name": "reins-capture",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Capture tooling for README screenshots and the demo video (WS13). NOT part of the pnpm workspace — install with npm install inside this directory.",
+  "scripts": {
+    "screenshots": "node screenshots.mjs",
+    "hero": "node hero.mjs",
+    "traffic": "node traffic.mjs",
+    "ensure-hero": "node ensure-hero-feature.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}

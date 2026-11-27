@@ -41,8 +41,10 @@ throws zero errors, and is quietly wrong. The guard catches it on quality alone 
 
 Proven live on our self-hosted stack ([transcript](apps/control/docs/e2e-proof.md)): canary started
 → **automatic rollback 4 min 32 s later** on `quality 0.448 vs 0.881, threshold −0.10`, candidate
-weight back to 0 in Flagsmith, Flagsmith's own Feature Health marked the flag `unhealthy`, and the
-candidate received no further traffic for the rest of the 12-minute run.
+weight back to 0 in Flagsmith, an `unhealthy` Feature Health event with the numbers in Flagsmith's
+own dashboard, and no further candidate traffic for the rest of the 12-minute run.
+
+![Flagsmith's Feature Health tab after the rollback](docs/assets/flagsmith-unhealthy.png)
 
 ## How Flagsmith is used
 
@@ -53,7 +55,7 @@ Flagsmith is not a side integration here; it is the control plane.
 | **Multivariate flags** | One flag per AI config (`ai_<name>`). Each variant's value is a small JSON document: model, prompt **version**, params. The control value is Flagsmith's reserved `control` variant. |
 | **Identities + percentage splits** | Which user gets which variant. The SDK keeps a conversation on one variant even while weights change. |
 | **Admin API** | The guard moves traffic step by step (5 → 25 → 50 → 100%) and sets the candidate back to 0% on a breach. |
-| **Feature Health** | A rollback posts an `unhealthy` event with the numbers, so the flag shows as unhealthy in Flagsmith's own dashboard. |
+| **Feature Health** | A rollback posts an `unhealthy` event with the numbers, so Flagsmith's own dashboard shows the incident on the feature's Health tab (`guardrail: quality — 0.453 vs 0.9, threshold −0.10`). |
 | **Experimentation** | Every run sends `ai_<name>__quality`, `__cost_usd`, `__latency_ms` and `__error` events to the self-hosted warehouse. Experiment mode lets Flagsmith's Bayesian engine pick the winner; shipping it is one approved click. |
 | **Kill switch** | Disabling the flag sends every request to the safe defaults in code. |
 | **Self-hosting** | Everything runs on official Flagsmith images on your own infrastructure. Prompts, traces and user data never leave it. |

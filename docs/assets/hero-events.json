@@ -1,0 +1,14 @@
+{
+  "feature": "ai_hero_demo",
+  "environment": "Development",
+  "rolloutId": "3e329991-44ec-4594-98ed-93c201d45be7",
+  "startedAt": "2026-11-27T22:54:23.844Z",
+  "firstCandidateRunsAt": "2026-11-27T22:54:35.396Z",
+  "breachAt": "2026-11-27T22:57:27.224Z",
+  "rollbackAppliedAt": "2026-11-27T22:57:27.229Z",
+  "durations": {
+    "startToFirstCandidateRunsS": 11.6,
+    "startToBreachS": 183.4,
+    "startToRollbackS": 183.4
+  }
+}

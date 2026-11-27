@@ -1,0 +1,62 @@
+/**
+ * Screenshot the Flagsmith dashboard feature list (Development) with the `unhealthy`
+ * tag on ai_hero_demo after the guard's rollback. Standalone or imported by hero.mjs.
+ *
+ * Usage: node flagsmith-shot.mjs
+ */
+import path from "node:path";
+import { mkdirSync } from "node:fs";
+import { ASSETS_DIR, launchEdge, loadEnv, requireEnv } from "./lib/shared.mjs";
+import { HERO_FEATURE } from "./ensure-hero-feature.mjs";
+
+const FLAGSMITH_BASE = "https://reins-flagsmith.fly.dev";
+
+export async function captureFlagsmithUnhealthy(env, log = console.log) {
+  requireEnv(env, [
+    "FLAGSMITH_ADMIN_EMAIL",
+    "FLAGSMITH_ADMIN_PASSWORD",
+    "FLAGSMITH_PROJECT_ID",
+    "FLAGSMITH_ENV_DEV_CLIENT_KEY",
+  ]);
+  mkdirSync(ASSETS_DIR, { recursive: true });
+  const browser = await launchEdge();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await page.goto(`${FLAGSMITH_BASE}/login`, { waitUntil: "domcontentloaded" });
+    // Self-hosted Flagsmith form: #email (text), #password, submit "Log in".
+    const hasForm = await page
+      .waitForSelector("#email", { timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (hasForm) {
+      await page.locator("#email").fill(env.FLAGSMITH_ADMIN_EMAIL);
+      await page.locator("#password").fill(env.FLAGSMITH_ADMIN_PASSWORD);
+      await page.locator('button[type="submit"]').click();
+      await page.waitForURL((u) => !u.pathname.includes("/login"), { timeout: 30_000 });
+      log(`signed in to Flagsmith (${page.url()})`);
+    } else {
+      log("login form not shown — assuming an existing session");
+    }
+    const url = `${FLAGSMITH_BASE}/project/${env.FLAGSMITH_PROJECT_ID}/environment/${env.FLAGSMITH_ENV_DEV_CLIENT_KEY}/features`;
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(`text=${HERO_FEATURE}`, { timeout: 45_000 });
+
+    // Feature Health surfaces on the feature's Health tab (not as a list chip):
+    // "Unhealthy Events" with the guardrail reason the webhook posted.
+    await page.locator("span", { hasText: new RegExp(`^${HERO_FEATURE}$`) }).first().click();
+    await page.waitForSelector("text=/^Health$/", { timeout: 15_000 });
+    await page.locator("button, a, div", { hasText: /^Health$/ }).first().click();
+    await page.waitForSelector("text=Unhealthy Events", { timeout: 20_000 });
+    await page.waitForSelector("text=/guardrail/i", { timeout: 20_000 });
+    const out = path.join(ASSETS_DIR, "flagsmith-unhealthy.png");
+    await page.screenshot({ path: out });
+    log(`saved ${out}`);
+  } finally {
+    await browser.close();
+  }
+}
+
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
+  const env = loadEnv();
+  await captureFlagsmithUnhealthy(env);
+}
