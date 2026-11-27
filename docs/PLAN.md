@@ -27,7 +27,7 @@ Status values: `todo` · `in progress` · `in review` · `done` · `blocked`
 | WS7 | support-bot example + traffic simulator + judge | subagent (kimi-k3) | WS2 | done (32 tests) | `examples/support-bot` |
 | WS8 | Langfuse adapter (WS8a) + self-host on Fly (WS8b) | subagent (kimi-k3) | WS2 | done | `packages/sdk` adapter, `deploy/langfuse/` |
 | WS9 | knock-knock migration: WS9a skill handles wrappers/aliases/composed prompts + measured Claude Code run (token count); WS9b Reins wiring (optional) | subagent (kimi-k3) | WS4, WS2 | in progress (WS9a) | `skills/.../examples/knock-knock-run.md`; PR on knock-knock on submission day |
-| WS10 | README, docs site, demo script, video | orchestrator + subagent | all | todo | `README.md`, `docs/` |
+| WS10 | README, docs site, demo script, video | orchestrator + subagent | all | in progress (README draft v1 done; TODO: live console screenshot `docs/assets/console-rollback.png`, video link, final test count) | `README.md`, `docs/` |
 | WS11 | Packaging bar (D10): WS11a one-command Fly deploy (`scripts/deploy-fly.mjs`, in progress); WS11b CI + badge + test count (todo) | subagent (kimi-k3) | WS2, WS5 | in progress | `scripts/`, `docs/self-hosting.md`, `.github/workflows/` |
 | WS12 | Track 01 experiment: ai_support_bot candidate v3 vs control via experiment mode, simulated traffic, write-up | subagent | WS5 review | todo | `docs/experiment.md` |
 

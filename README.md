@@ -1,0 +1,155 @@
+# Reins
+
+**Runtime control for AI agents on self-hosted, open-source Flagsmith.**
+
+Your agent's prompt, model and parameters become a Flagsmith flag. A new version rolls out to 5% of
+traffic, Reins watches its **answer quality, token cost and latency** next to the current version,
+and rolls it back automatically when it gets worse, even when nothing throws an error. Anything that
+exposes more users waits for a named human to approve it.
+
+[![CI](https://github.com/sudhersankv/reins/actions/workflows/ci.yml/badge.svg)](https://github.com/sudhersankv/reins/actions/workflows/ci.yml)
+![tests](https://img.shields.io/badge/tests-350%2B-informational)
+![license](https://img.shields.io/badge/license-MIT-blue)
+
+> Built for TOGGLEWARS, the Flagsmith Experimentation Hackathon. **Track 03: Build on Open Source
+> Flagsmith.** Also entered: Track 04 (Agent Skill) and Track 01 (experiment).
+
+---
+
+## The problem
+
+Teams shipping LLM features change prompts and models every week, and every change is a gamble:
+
+1. **LLM regressions are silent.** A cheaper model or a "leaner" prompt gives confidently wrong
+   answers. No exception, no 5xx, no alert. Error-rate monitoring sees nothing.
+2. **Changing a prompt is a redeploy**, and rolling it back is another one.
+3. **Putting prompt text straight into a flag is "live-coding in production"**, as Flagsmith's own
+   [blog on progressive delivery for LLM features](https://www.flagsmith.com/blog/progressive-delivery-llm-powered-features)
+   puts it. It recommends prompts in a versioned store, the flag choosing the version, evals as
+   metrics, and a gradual rollout.
+
+LaunchDarkly sells this as AgentControl, a paid add-on. Open-source Flagsmith has nothing
+equivalent. **Reins implements the architecture Flagsmith's blog recommends, on the Flagsmith you
+already self-host.**
+
+## What it looks like
+
+A cheaper candidate (small model + lean prompt) goes to 5% of traffic. It is 4× cheaper and faster,
+throws zero errors, and is quietly wrong. The guard catches it on quality alone and rolls it back:
+
+![Reins console after an automatic rollback](docs/assets/console-rollback.png)
+
+Proven live on our self-hosted stack ([transcript](apps/control/docs/e2e-proof.md)): canary started
+→ **automatic rollback 4 min 32 s later** on `quality 0.448 vs 0.881, threshold −0.10`, candidate
+weight back to 0 in Flagsmith, Flagsmith's own Feature Health marked the flag `unhealthy`, and the
+candidate received no further traffic for the rest of the 12-minute run.
+
+## How Flagsmith is used
+
+Flagsmith is not a side integration here; it is the control plane.
+
+| Flagsmith feature | What Reins does with it |
+|---|---|
+| **Multivariate flags** | One flag per AI config (`ai_<name>`). Each variant's value is a small JSON document: model, prompt **version**, params. The control value is Flagsmith's reserved `control` variant. |
+| **Identities + percentage splits** | Which user gets which variant. The SDK keeps a conversation on one variant even while weights change. |
+| **Admin API** | The guard moves traffic step by step (5 → 25 → 50 → 100%) and sets the candidate back to 0% on a breach. |
+| **Feature Health** | A rollback posts an `unhealthy` event with the numbers, so the flag shows as unhealthy in Flagsmith's own dashboard. |
+| **Experimentation** | Every run sends `ai_<name>__quality`, `__cost_usd`, `__latency_ms` and `__error` events to the self-hosted warehouse. Experiment mode lets Flagsmith's Bayesian engine pick the winner; shipping it is one approved click. |
+| **Kill switch** | Disabling the flag sends every request to the safe defaults in code. |
+| **Self-hosting** | Everything runs on official Flagsmith images on your own infrastructure. Prompts, traces and user data never leave it. |
+
+## Quickstart
+
+### 1. See it work in one minute (no keys, no servers)
+
+```powershell
+pnpm install
+pnpm --filter support-bot-example simulate -- --offline --force-variant control    # quality ≈ 1.00
+pnpm --filter support-bot-example simulate -- --offline --force-variant candidate  # quality ≈ 0.05, zero errors
+```
+
+### 2. Run the whole stack on your own Fly.io account (one command)
+
+```powershell
+node scripts/deploy-fly.mjs --prefix acme --yes                  # Flagsmith + Reins control
+node scripts/deploy-fly.mjs --prefix acme --with-langfuse --yes  # + self-hosted Langfuse
+node scripts/deploy-fly.mjs --destroy --prefix acme              # tear it all down
+```
+
+Creates Managed Postgres, Flagsmith (bootstrapped: admin, project, environments, keys, warehouse,
+Feature Health), the Reins control service and console, and optionally Langfuse. Idempotent and
+resumable. Cold deploy ≈ 14 min, teardown ≈ 15 s. See [docs/self-hosting.md](docs/self-hosting.md).
+
+### 3. Add Reins to your agent
+
+```ts
+import { createReins, gitPrompts } from "reins";
+
+const reins = createReins({
+  flagsmith: { environmentKey: process.env.FLAGSMITH_SERVER_KEY!, apiUrl: "https://flagsmith.example.com/api/v1/" },
+  prompts: gitPrompts({ dir: "./prompts" }),           // prompts/support_bot/1.md, 2.md, ...
+  defaults: { support_bot: { model: "anthropic/claude-haiku-4-5", prompt: "support_bot@1" } },
+  collector: { url: "https://acme-control.fly.dev", apiKey: process.env.REINS_COLLECTOR_KEY! },
+});
+
+const cfg = await reins.get("support_bot", { identity: user.id, sessionId: conversation.id });
+const run = cfg.startRun();
+const answer = await callYourLLM(cfg.model, cfg.prompt.render({ question }), cfg.params);
+await run.end({ inputTokens, outputTokens, costUsd, score: await judge(answer) });
+```
+
+If Flagsmith, the collector or Langfuse is down, `get()` returns your code defaults and nothing
+throws. Full API: [packages/sdk/README.md](packages/sdk/README.md).
+
+## How it works
+
+```
+your agent ── reins SDK ──► Flagsmith (self-hosted)        flag = which prompt version + model
+    │                         ▲   ▲   └─ Experimentation    events: quality, cost, latency, errors
+    │                         │   └──── Feature Health      "unhealthy" on rollback
+    │  runs                   │ Admin API (weights)
+    └──────────► Reins control service (Fly)
+                   collector → guard loop (every 30 s) → rollout state machine → console
+    └─ (optional) Langfuse (self-hosted): prompt versions + traces tagged with the variant
+```
+
+**Guardrails** (per rollout, configurable): the candidate's mean quality drops more than 0.10 below
+control, its error rate rises more than 5 points, its p95 latency exceeds 1.5× control, or its cost
+exceeds 1.3× control. At least 30 runs per variant before judging.
+
+**The safety rule:** the system may make things safer on its own (roll back, pause). Anything that
+exposes more users (start, every step up, finalize) needs a named human, recorded in the audit trail.
+Concurrent approve-vs-breach races are resolved in favour of the breach.
+
+## What's in the box
+
+| Part | Path | |
+|---|---|---|
+| SDK | [`packages/sdk`](packages/sdk) | `reins` on npm (TypeScript). Flag → model, prompt, params; sticky sessions; events to self-hosted Experimentation; never throws. |
+| Control service + console | [`apps/control`](apps/control) | Collector, guard loop, rollout state machine, approvals, Feature Health, experiments. API: [docs/control-api.md](docs/control-api.md). |
+| Langfuse integration | [`packages/sdk`](packages/sdk/README.md#langfuse) | Prompts loaded by version from Langfuse; every run traced with its variant, tokens, cost and score. Flagsmith has no Langfuse integration today. |
+| One-command self-host | [`scripts/deploy-fly.mjs`](scripts/deploy-fly.mjs) | The whole stack on your Fly account. |
+| Showcase | [`examples/support-bot`](examples/support-bot) | Support bot, traffic simulator, LLM judge, mock mode. |
+| Agent Skill (Track 04) | [`skills/migrate-ai-config-to-flagsmith`](skills/migrate-ai-config-to-flagsmith) | Moves hard-coded prompts, model ids and params out of a codebase into Flagsmith with the official CLI, dev first, parity-checked, human-approved. |
+
+## How Reins differs
+
+| | Error-rate kill switches | Generic guarded rollouts | LaunchDarkly AgentControl | **Reins** |
+|---|---|---|---|---|
+| Catches a quietly worse answer (no errors) | ✗ | ✗ | ✓ | **✓** |
+| Watches token cost per variant | ✗ | ✗ | ✓ | **✓** |
+| Prompt versions out of the flag (git or Langfuse) | — | — | ✓ | **✓** |
+| Open source, self-hosted | varies | varies | ✗ (paid add-on) | **✓** |
+| Runs on Flagsmith | varies | varies | ✗ | **✓** |
+
+## Docs
+
+[SPEC](docs/SPEC.md) · [Decisions](docs/DECISIONS.md) · [Self-hosting](docs/self-hosting.md) ·
+[Infrastructure and verified Flagsmith API notes](docs/infra.md) · [Control API](docs/control-api.md)
+
+Along the way we found and reported a Flagsmith bug that silently breaks experiment attribution:
+[Flagsmith#9154](https://github.com/Flagsmith/flagsmith/issues/9154).
+
+## License
+
+MIT. The agent skill is Apache-2.0 so it can be merged into Flagsmith's skills repository.
