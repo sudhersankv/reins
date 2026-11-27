@@ -1,0 +1,26 @@
+# BuildKit per-Dockerfile ignore file (build context is the repo root).
+# Whitelist what the control image needs; junk exclusions come LAST so they win.
+**
+.git
+**/.env*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!packages/sdk/package.json
+!packages/sdk/src
+!packages/sdk/tsconfig.json
+!packages/sdk/tsconfig.build.json
+!apps/control/package.json
+!apps/control/src
+!apps/control/tsconfig.json
+!apps/control/tsconfig.build.json
+!apps/control/migrations
+!apps/control/web
+!apps/control/web/**
+# Re-exclusions (must come after the includes): dependency dirs and build outputs
+# (web/dist is NOT rebuilt inside Docker, so it stays included — it ships the console).
+**/node_modules
+**/node_modules/**
+apps/control/dist
+packages/sdk/dist

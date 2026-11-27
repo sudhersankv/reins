@@ -1,0 +1,40 @@
+# reins-control: collector + guard loop + console API (Track 03).
+# Deploy (from the repo root):  fly deploy -c deploy/control/fly.toml --remote-only
+# Secrets (fly secrets set -c deploy/control/fly.toml ...):
+#   DATABASE_URL (= REINS_DATABASE_URL from .env.local), FLAGSMITH_ADMIN_API_KEY,
+#   REINS_ENVIRONMENTS (e.g. "Development=<env client key>,Production=<env client key>"),
+#   REINS_ADMIN_TOKEN, REINS_COLLECTOR_KEY, optional REINS_ALERT_WEBHOOK_URL.
+# Exactly ONE machine: the guard loop must not be duplicated (a Postgres advisory
+# lock also ensures only one instance runs it).
+
+app = "reins-control"
+primary_region = "sjc"
+
+[build]
+  # Resolved relative to THIS config file; the build context is the repo root
+  # (deploy with: fly deploy . -c deploy/control/fly.toml --remote-only).
+  dockerfile = "../../apps/control/Dockerfile"
+
+[env]
+  PORT = "8080"
+  FLAGSMITH_API_URL = "https://reins-flagsmith.fly.dev/api/v1/"
+  FLAGSMITH_PROJECT_ID = "1"
+  REINS_GUARD_INTERVAL_MS = "30000"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "30s"
+    method = "GET"
+    timeout = "10s"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
