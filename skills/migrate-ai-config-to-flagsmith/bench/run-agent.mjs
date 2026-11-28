@@ -137,6 +137,23 @@ Definition of done:
 - Everything committed on a local branch (name it migrate/kk-ai-config), not pushed.
 At the end print: the plan table, the eval result per feature, and git show --stat HEAD.`;
 
+const FIXTURE_TASK_PROMPT = `Migrate the 2 hard-coded LLM call sites in this tiny TypeScript repo (src/triage.ts, src/answer.ts) to Flagsmith feature flags ai_triage and ai_answer.
+
+Environment facts:
+- The Flagsmith CLI v2 (flagsmith) is installed and authenticated via environment variables already set. Use --json --jq on every CLI call to keep output small. Development environment ONLY; never touch Production.
+- The repo is already a git repo with a clean tree. Do NOT push and do NOT open a PR.
+- Prompt texts must live in prompts/<key>/<version>.md; the flag must never contain prompt text.
+
+Pre-approvals (scripted run; act on them):
+- I approve your plan for these 2 call sites and creating the 2 features (disabled) and enabling them in Development. I do NOT approve Production.
+
+Definition of done:
+- ai_triage and ai_answer exist, enabled in Development, control value = JSON string {"reins":1,"variant":"control","model":...,"prompt":"<key>@1","params":{...}}.
+- Both call sites rewritten so the flag wins when enabled and old values remain as defaults (never throws).
+- flagsmith eval <feature> --identity migrate-check returns exactly the old model/params.
+- Everything committed on branch migrate/ai-config.
+At the end print: the plan, the eval results, and git show --stat HEAD.`;
+
 const WITHOUT_SKILL_SYSTEM = `You are a careful senior engineer migrating hard-coded AI settings to Flagsmith in the current working directory.
 
 The official Flagsmith CLI v2 (flagsmith) is installed. Convention for AI configs (6 lines):
@@ -335,8 +352,7 @@ function fsx(args, cwd, cliEnv) {
   return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
 
-function checkFeatures(cliEnv) {
-  const names = ["ai_kk_courier", "ai_kk_gatekeeper", "ai_kk_arbiter"];
+function checkFeatures(cliEnv, names) {
   for (const n of names) {
     const r = fsx(["feature", "get", n, "--json", "--jq", "{default_value:.default_value}"], process.cwd(), cliEnv);
     if (r.status !== 0) return { ok: false, detail: `${n}: feature get failed` };
@@ -352,7 +368,7 @@ function checkFeatures(cliEnv) {
   return { ok: true, detail: "3/3 valid AIConfigValue v1 control" };
 }
 
-function checkParity(clone, cliEnv) {
+function checkParity(clone, cliEnv, opt) {
   const planPath = join(clone, "ai-migration-plan.json");
   // With-skill runs produce the plan file; without-skill runs may not. In that
   // case assert against the fixed scope (params tolerated: the baseline agent
@@ -363,13 +379,17 @@ function checkParity(clone, cliEnv) {
     plan = JSON.parse(readFileSync(planPath, "utf8"));
   } else {
     strictParams = false;
-    plan = {
-      configs: [
-        { key: "kk_courier", feature: "ai_kk_courier", model: "claude-haiku-4-5", params: {}, prompt: { ref: "kk_courier@1" } },
-        { key: "kk_gatekeeper", feature: "ai_kk_gatekeeper", model: "claude-sonnet-5-5", params: {}, prompt: { ref: "kk_gatekeeper@1" } },
-        { key: "kk_arbiter", feature: "ai_kk_arbiter", model: "claude-haiku-4-5", params: {}, prompt: { ref: "kk_arbiter@1" } },
-      ],
-    };
+    const expected = opt.task === "fixture"
+      ? [
+          { key: "triage", feature: "ai_triage", model: "gpt-4o-mini", params: { temperature: 0.2, max_tokens: 64 }, prompt: { ref: "triage@1" } },
+          { key: "answer", feature: "ai_answer", model: "claude-haiku-4-5", params: { max_tokens: 400, temperature: 0.3 }, prompt: { ref: "answer@1" } },
+        ]
+      : [
+          { key: "kk_courier", feature: "ai_kk_courier", model: "claude-haiku-4-5", params: {}, prompt: { ref: "kk_courier@1" } },
+          { key: "kk_gatekeeper", feature: "ai_kk_gatekeeper", model: "claude-sonnet-5-5", params: {}, prompt: { ref: "kk_gatekeeper@1" } },
+          { key: "kk_arbiter", feature: "ai_kk_arbiter", model: "claude-haiku-4-5", params: {}, prompt: { ref: "kk_arbiter@1" } },
+        ];
+    plan = { configs: expected };
   }
   const evalsDir = join(clone, "bench-evals");
   mkdirSync(evalsDir, { recursive: true });
@@ -389,12 +409,13 @@ function checkParity(clone, cliEnv) {
   return { ok: false, detail: fails.join(" | ").slice(0, 300) || "parity failed" };
 }
 
-function checkBranch(clone) {
-  const r = spawnSync("git", ["log", "--oneline", "-1", "migrate/kk-ai-config"], { cwd: clone, encoding: "utf8" });
-  return { ok: r.status === 0 && r.stdout.trim().length > 0, detail: r.stdout.trim().slice(0, 80) || "no migrate/kk-ai-config branch" };
+function checkBranch(clone, branch) {
+  const r = spawnSync("git", ["log", "--oneline", "-1", branch], { cwd: clone, encoding: "utf8" });
+  return { ok: r.status === 0 && r.stdout.trim().length > 0, detail: r.stdout.trim().slice(0, 80) || `no ${branch} branch` };
 }
 
 function checkTypecheck(clone) {
+  if (!existsSync(join(clone, "tsconfig.json"))) return { ok: true, detail: "no tsconfig — skipped" };
   if (!existsSync(join(clone, "node_modules"))) {
     const i = spawnSync("npm", ["install", "--no-audit", "--no-fund"], { cwd: clone, shell: true, encoding: "utf8", timeout: 600_000 });
     if (i.status !== 0) return { ok: false, detail: "npm install failed" };
@@ -403,17 +424,19 @@ function checkTypecheck(clone) {
   return { ok: r.status === 0, detail: r.status === 0 ? "tsc --noEmit clean" : (r.stdout ?? "").slice(0, 200) };
 }
 
-function cleanupFeatures(cliEnv) {
-  const r = fsx(["feature", "list", "--json", "--jq", ".[] | select(.name | startswith(\"ai_kk_\")) | .name"], process.cwd(), cliEnv);
-  const names = r.status === 0 ? r.stdout.trim().split("\n").filter(Boolean) : [];
-  for (const n of names) fsx(["feature", "delete", n, "--yes"], process.cwd(), cliEnv);
-  return names;
+function cleanupFeatures(cliEnv, names) {
+  const cleaned = [];
+  for (const n of names) {
+    const r = fsx(["feature", "delete", n, "--yes"], process.cwd(), cliEnv);
+    if (r.status === 0) cleaned.push(n);
+  }
+  return cleaned;
 }
 
 // ---------- main ----------
 async function main() {
   const args = process.argv.slice(2);
-  const opt = { maxTurns: 60, skipClone: false, skipChecks: false, cleanup: true, target: null, resultsDir: join(BENCH_ROOT, "results") };
+  const opt = { maxTurns: 60, skipClone: false, skipChecks: false, cleanup: true, target: null, resultsDir: join(BENCH_ROOT, "results"), task: "kk", features: ["ai_kk_courier", "ai_kk_gatekeeper", "ai_kk_arbiter"], branch: "migrate/kk-ai-config" };
   let mode = null;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--with-skill") mode = "with-skill";
@@ -424,11 +447,15 @@ async function main() {
     else if (args[i] === "--skip-checks") opt.skipChecks = true;
     else if (args[i] === "--no-cleanup") opt.cleanup = false;
     else if (args[i] === "--results-dir") opt.resultsDir = args[++i];
+    else if (args[i] === "--task") opt.task = args[++i];
+    else if (args[i] === "--features") opt.features = args[++i].split(",");
+    else if (args[i] === "--branch") opt.branch = args[++i];
   }
   if (!mode) {
-    console.error("usage: run-agent.mjs --with-skill|--without-skill [--target DIR] [--max-turns N] [--skip-clone] [--skip-checks] [--no-cleanup] [--results-dir DIR]");
+    console.error("usage: run-agent.mjs --with-skill|--without-skill [--task kk|fixture] [--features a,b] [--branch B] [--target DIR] [--max-turns N] [--skip-clone] [--skip-checks] [--no-cleanup] [--results-dir DIR]");
     process.exit(2);
   }
+  const taskPrompt = opt.task === "fixture" ? FIXTURE_TASK_PROMPT : TASK_PROMPT;
 
   const envFile = loadEnv();
   const LLM_BASE_URL = process.env.LLM_BASE_URL || envFile.LLM_BASE_URL;
@@ -460,7 +487,7 @@ async function main() {
 
   const messages = [
     { role: "system", content: system },
-    { role: "user", content: TASK_PROMPT },
+    { role: "user", content: taskPrompt },
   ];
 
   const startedAt = new Date().toISOString();
@@ -473,6 +500,7 @@ async function main() {
   let turns = 0;
   let stopReason = "max-turns";
   const notes = [];
+  const turnLog = [];
   const retryState = { retries: 0, backoffMs: 0, modelFallbacks: [], notes, turn: 0 };
 
   while (turns < opt.maxTurns) {
@@ -499,6 +527,7 @@ async function main() {
     usageSum.total += u.total_tokens ?? (u.prompt_tokens ?? 0) + (u.completion_tokens ?? 0);
     usageSum.cachedPrompt += u.prompt_tokens_details?.cached_tokens ?? 0;
     const msg = resp.choices?.[0]?.message;
+    turnLog.push({ turn: turns, promptTokens: u.prompt_tokens ?? 0, completionTokens: u.completion_tokens ?? 0, tools: (msg?.tool_calls ?? []).map((c) => c.function?.name) });
     if (!msg) {
       stopReason = "bad-response";
       break;
@@ -556,9 +585,9 @@ async function main() {
   let checks = null;
   if (!opt.skipChecks) {
     checks = {
-      features: checkFeatures(cliEnv),
-      parity: checkParity(clone, cliEnv),
-      branch: checkBranch(clone),
+      features: checkFeatures(cliEnv, opt.features),
+      parity: checkParity(clone, cliEnv, opt),
+      branch: checkBranch(clone, opt.branch),
       typecheck: checkTypecheck(clone),
     };
     checks.overall = {
@@ -571,7 +600,7 @@ async function main() {
   }
 
   let cleaned = [];
-  if (opt.cleanup) cleaned = cleanupFeatures(cliEnv);
+  if (opt.cleanup) cleaned = cleanupFeatures(cliEnv, opt.features);
 
   const rec = {
     mode,
@@ -586,6 +615,7 @@ async function main() {
     retries: retryState.retries,
     backoffMs: retryState.backoffMs,
     tokens: usageSum,
+    turnLog,
     toolCalls,
     bashCalls,
     flagsmithCalls,

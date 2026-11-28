@@ -65,7 +65,7 @@ export function deriveVarName(expr, taken) {
 }
 
 /** Balanced scan: index of the closing bracket matching the opener at start. */
-function matchBracket(src, start, open, close) {
+export function matchBracket(src, start, open, close) {
   let depth = 0;
   let quote = null;
   let esc = false;
@@ -85,7 +85,7 @@ function matchBracket(src, start, open, close) {
 }
 
 /** Split a comma-separated region at top level (strings/brackets aware). */
-function splitTopLevel(src) {
+export function splitTopLevel(src) {
   const parts = [];
   let depth = 0;
   let quote = null;
@@ -124,7 +124,7 @@ function unquote(segment) {
  * Find function definitions whose bodies call an LLM client (wrappers).
  * Returns [{name, file, body, promptIdx, aliasMap, fallbackField}].
  */
-function findWrappers(fileTextPairs) {
+export function findWrappers(fileTextPairs) {
   const wrappers = [];
   const DEF_RE =
     /(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(([^()]*)\)|(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:<[^>]*>)?\s*\(([^()]*)\)\s*(?::[^=]*)?=>/g;

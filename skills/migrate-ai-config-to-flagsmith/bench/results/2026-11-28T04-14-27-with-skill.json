@@ -1,0 +1,583 @@
+{
+  "mode": "with-skill",
+  "model": "claude-sonnet-5-5",
+  "modelFallbacks": [],
+  "startedAt": "2026-11-28T04:14:28.269Z",
+  "durationMs": 226194,
+  "durationMsExcludingBackoff": 226194,
+  "stopReason": "stop",
+  "turns": 60,
+  "llmCalls": 60,
+  "retries": 0,
+  "backoffMs": 0,
+  "tokens": {
+    "prompt": 1428789,
+    "completion": 18959,
+    "total": 1447748,
+    "cachedPrompt": 154860
+  },
+  "turnLog": [
+    {
+      "turn": 1,
+      "promptTokens": 3520,
+      "completionTokens": 114,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 2,
+      "promptTokens": 4072,
+      "completionTokens": 170,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 3,
+      "promptTokens": 4399,
+      "completionTokens": 146,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 4,
+      "promptTokens": 4516,
+      "completionTokens": 112,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 5,
+      "promptTokens": 4642,
+      "completionTokens": 111,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 6,
+      "promptTokens": 5085,
+      "completionTokens": 94,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 7,
+      "promptTokens": 5210,
+      "completionTokens": 106,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 8,
+      "promptTokens": 5366,
+      "completionTokens": 176,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 9,
+      "promptTokens": 5560,
+      "completionTokens": 146,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 10,
+      "promptTokens": 5718,
+      "completionTokens": 67,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 11,
+      "promptTokens": 5819,
+      "completionTokens": 122,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 12,
+      "promptTokens": 7688,
+      "completionTokens": 219,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 13,
+      "promptTokens": 7790,
+      "completionTokens": 147,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 14,
+      "promptTokens": 8926,
+      "completionTokens": 270,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 15,
+      "promptTokens": 9061,
+      "completionTokens": 359,
+      "tools": [
+        "bash",
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 16,
+      "promptTokens": 13005,
+      "completionTokens": 492,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 17,
+      "promptTokens": 13182,
+      "completionTokens": 268,
+      "tools": [
+        "bash",
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 18,
+      "promptTokens": 14587,
+      "completionTokens": 266,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 19,
+      "promptTokens": 17460,
+      "completionTokens": 379,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 20,
+      "promptTokens": 17632,
+      "completionTokens": 168,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 21,
+      "promptTokens": 19053,
+      "completionTokens": 793,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 22,
+      "promptTokens": 20906,
+      "completionTokens": 168,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 23,
+      "promptTokens": 21833,
+      "completionTokens": 716,
+      "tools": [
+        "write_file"
+      ]
+    },
+    {
+      "turn": 24,
+      "promptTokens": 22378,
+      "completionTokens": 113,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 25,
+      "promptTokens": 22741,
+      "completionTokens": 157,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 26,
+      "promptTokens": 22877,
+      "completionTokens": 472,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 27,
+      "promptTokens": 23163,
+      "completionTokens": 144,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 28,
+      "promptTokens": 23528,
+      "completionTokens": 150,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 29,
+      "promptTokens": 23615,
+      "completionTokens": 140,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 30,
+      "promptTokens": 23776,
+      "completionTokens": 304,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 31,
+      "promptTokens": 24119,
+      "completionTokens": 1181,
+      "tools": [
+        "write_file",
+        "bash"
+      ]
+    },
+    {
+      "turn": 32,
+      "promptTokens": 25241,
+      "completionTokens": 296,
+      "tools": [
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 33,
+      "promptTokens": 25903,
+      "completionTokens": 120,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 34,
+      "promptTokens": 26393,
+      "completionTokens": 94,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 35,
+      "promptTokens": 28616,
+      "completionTokens": 299,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 36,
+      "promptTokens": 31270,
+      "completionTokens": 404,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 37,
+      "promptTokens": 31486,
+      "completionTokens": 461,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 38,
+      "promptTokens": 31825,
+      "completionTokens": 488,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 39,
+      "promptTokens": 32197,
+      "completionTokens": 346,
+      "tools": [
+        "bash",
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 40,
+      "promptTokens": 32969,
+      "completionTokens": 334,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 41,
+      "promptTokens": 33070,
+      "completionTokens": 463,
+      "tools": [
+        "bash",
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 42,
+      "promptTokens": 34359,
+      "completionTokens": 340,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 43,
+      "promptTokens": 34670,
+      "completionTokens": 218,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 44,
+      "promptTokens": 34857,
+      "completionTokens": 51,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 45,
+      "promptTokens": 34920,
+      "completionTokens": 166,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 46,
+      "promptTokens": 35363,
+      "completionTokens": 280,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 47,
+      "promptTokens": 35547,
+      "completionTokens": 328,
+      "tools": [
+        "write_file",
+        "bash"
+      ]
+    },
+    {
+      "turn": 48,
+      "promptTokens": 35999,
+      "completionTokens": 587,
+      "tools": [
+        "write_file",
+        "bash",
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 49,
+      "promptTokens": 37027,
+      "completionTokens": 137,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 50,
+      "promptTokens": 37522,
+      "completionTokens": 347,
+      "tools": [
+        "write_file",
+        "bash"
+      ]
+    },
+    {
+      "turn": 51,
+      "promptTokens": 37898,
+      "completionTokens": 326,
+      "tools": [
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 52,
+      "promptTokens": 38280,
+      "completionTokens": 378,
+      "tools": [
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 53,
+      "promptTokens": 39024,
+      "completionTokens": 334,
+      "tools": [
+        "write_file",
+        "bash"
+      ]
+    },
+    {
+      "turn": 54,
+      "promptTokens": 39389,
+      "completionTokens": 353,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 55,
+      "promptTokens": 39511,
+      "completionTokens": 204,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 56,
+      "promptTokens": 39884,
+      "completionTokens": 600,
+      "tools": [
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 57,
+      "promptTokens": 40437,
+      "completionTokens": 236,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 58,
+      "promptTokens": 40590,
+      "completionTokens": 428,
+      "tools": [
+        "bash",
+        "bash",
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 59,
+      "promptTokens": 41512,
+      "completionTokens": 300,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 60,
+      "promptTokens": 41803,
+      "completionTokens": 1771,
+      "tools": []
+    }
+  ],
+  "toolCalls": {
+    "bash": 101,
+    "read_file": 0,
+    "write_file": 6,
+    "edit_file": 0
+  },
+  "bashCalls": 101,
+  "flagsmithCalls": 9,
+  "checks": {
+    "features": {
+      "ok": true,
+      "detail": "3/3 valid AIConfigValue v1 control"
+    },
+    "parity": {
+      "ok": true,
+      "detail": "PARITY PASS 3/3"
+    },
+    "branch": {
+      "ok": true,
+      "detail": "574c2e5 Migrate kk AI config to Flagsmith (ai_kk_courier, ai_kk_gatekeeper, ai_k"
+    },
+    "typecheck": {
+      "ok": true,
+      "detail": "tsc --noEmit clean"
+    },
+    "overall": {
+      "ok": true,
+      "detail": "features:ok parity:ok branch:ok typecheck:ok"
+    }
+  },
+  "cleanedUpFeatures": [
+    "ai_kk_courier",
+    "ai_kk_gatekeeper",
+    "ai_kk_arbiter"
+  ],
+  "notes": []
+}

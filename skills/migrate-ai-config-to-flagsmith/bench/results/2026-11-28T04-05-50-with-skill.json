@@ -1,0 +1,200 @@
+{
+  "mode": "with-skill",
+  "model": "claude-sonnet-5-5",
+  "modelFallbacks": [],
+  "startedAt": "2026-11-28T04:05:50.986Z",
+  "durationMs": 58578,
+  "durationMsExcludingBackoff": 58578,
+  "stopReason": "stop",
+  "turns": 17,
+  "llmCalls": 17,
+  "retries": 0,
+  "backoffMs": 0,
+  "tokens": {
+    "prompt": 126634,
+    "completion": 3103,
+    "total": 129737,
+    "cachedPrompt": 41871
+  },
+  "turnLog": [
+    {
+      "turn": 1,
+      "promptTokens": 3012,
+      "completionTokens": 84,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 2,
+      "promptTokens": 3525,
+      "completionTokens": 144,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 3,
+      "promptTokens": 3763,
+      "completionTokens": 164,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 4,
+      "promptTokens": 4106,
+      "completionTokens": 152,
+      "tools": [
+        "bash",
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 5,
+      "promptTokens": 5351,
+      "completionTokens": 120,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 6,
+      "promptTokens": 5795,
+      "completionTokens": 131,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 7,
+      "promptTokens": 5975,
+      "completionTokens": 98,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 8,
+      "promptTokens": 6157,
+      "completionTokens": 107,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 9,
+      "promptTokens": 7596,
+      "completionTokens": 160,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 10,
+      "promptTokens": 7871,
+      "completionTokens": 104,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 11,
+      "promptTokens": 8961,
+      "completionTokens": 167,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 12,
+      "promptTokens": 10107,
+      "completionTokens": 189,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 13,
+      "promptTokens": 10539,
+      "completionTokens": 149,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 14,
+      "promptTokens": 10629,
+      "completionTokens": 61,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 15,
+      "promptTokens": 10872,
+      "completionTokens": 81,
+      "tools": [
+        "bash"
+      ]
+    },
+    {
+      "turn": 16,
+      "promptTokens": 10965,
+      "completionTokens": 100,
+      "tools": [
+        "bash",
+        "bash"
+      ]
+    },
+    {
+      "turn": 17,
+      "promptTokens": 11410,
+      "completionTokens": 1092,
+      "tools": []
+    }
+  ],
+  "toolCalls": {
+    "bash": 26,
+    "read_file": 0,
+    "write_file": 0,
+    "edit_file": 0
+  },
+  "bashCalls": 26,
+  "flagsmithCalls": 6,
+  "checks": {
+    "features": {
+      "ok": true,
+      "detail": "3/3 valid AIConfigValue v1 control"
+    },
+    "parity": {
+      "ok": true,
+      "detail": "PARITY PASS 2/2"
+    },
+    "branch": {
+      "ok": true,
+      "detail": "054f3c8 Migrate AI config to Flagsmith (ai_triage, ai_answer)"
+    },
+    "typecheck": {
+      "ok": true,
+      "detail": "no tsconfig — skipped"
+    },
+    "overall": {
+      "ok": true,
+      "detail": "features:ok parity:ok branch:ok typecheck:ok"
+    }
+  },
+  "cleanedUpFeatures": [
+    "ai_triage",
+    "ai_answer"
+  ],
+  "notes": []
+}

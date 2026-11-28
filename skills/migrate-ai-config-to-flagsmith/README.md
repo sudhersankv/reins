@@ -87,8 +87,21 @@ heavily rate-limited (retries recorded; wall time shown with/without backoff).
 
 | mode | runs | success | median turns | median total tokens | median completion tokens | median wall (w/o backoff) |
 |---|---|---|---|---|---|---|
-| **with-skill** | 3 | **3/3 PASS** | 45 | 1,415,786 | 45,382 | 491s (416s) |
-| **without-skill** | 2 | **0/2 PASS** | 34 | 914,478 | 53,023 | 5,877s (5,839s) |
+| **with-skill (WS9b, before scripts)** | 3 | **3/3 PASS** | 45 | 1,415,786 | 45,382 | 491s (416s) |
+| **with-skill (WS9c, scripted happy path)** | 3 | **3/3 PASS** | 43 | 790,892 | 11,808 | 189s (169s) |
+| **with-skill, fixture-agent (small job)** | 2 | **2/2 PASS** | 15.5 | 115,004 | 3,013 | 52s |
+| **without-skill (baseline)** | 2 | **0/2 PASS** | 34 | 914,478 | 53,023 | 5,877s (5,839s) |
+
+WS9c moved the mechanical work into `scripts/apply-dev.mjs` (create+enable+
+parity in one call), `scripts/rewrite-hints.mjs --apply` (exact rewrites from
+the plan) and `scripts/preflight.mjs`, and tightened SKILL.md to an 8-command
+happy path with explicit "trust the scripts" rules. Effect on the same
+knock-knock job: **completion tokens −74%** (45,382 → 11,808), **total tokens
+−44%**, wall −61%, success unchanged at 3/3. The best WS9c run: 32 turns,
+363k total, 9k completion. What dominates the remaining cost: the ~60-turn
+tail (one run per round wanders into extra verification loops on the messy
+codebase — variance, not the happy path), and prompt-token growth from
+resent history (cached-prompt tokens already reach 82–155k/run).
 
 Full rows: [bench/results/summary.md](bench/results/summary.md) (per-run JSON
 next to it). Honest notes: the baseline's cheap run (492k tokens) did almost
