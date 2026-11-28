@@ -1,0 +1,57 @@
+{
+  "mode": "without-skill",
+  "model": "claude-sonnet-5-5",
+  "modelFallbacks": [],
+  "startedAt": "2026-11-28T02:40:03.548Z",
+  "durationMs": 26708,
+  "durationMsExcludingBackoff": 26708,
+  "stopReason": "llm-error",
+  "turns": 1,
+  "llmCalls": 0,
+  "retries": 0,
+  "backoffMs": 0,
+  "tokens": {
+    "prompt": 0,
+    "completion": 0,
+    "total": 0,
+    "cachedPrompt": 0
+  },
+  "toolCalls": {
+    "bash": 0,
+    "read_file": 0,
+    "write_file": 0,
+    "edit_file": 0
+  },
+  "bashCalls": 0,
+  "flagsmithCalls": 0,
+  "checks": {
+    "features": {
+      "ok": false,
+      "detail": "ai_kk_courier: feature get failed"
+    },
+    "parity": {
+      "ok": false,
+      "detail": "eval ai_kk_courier failed"
+    },
+    "branch": {
+      "ok": false,
+      "detail": "no migrate/kk-ai-config branch"
+    },
+    "typecheck": {
+      "ok": true,
+      "detail": "tsc --noEmit clean"
+    },
+    "overall": {
+      "ok": false,
+      "detail": "features:FAIL parity:FAIL branch:FAIL typecheck:ok"
+    }
+  },
+  "cleanedUpFeatures": [
+    "ai_kk_courier",
+    "ai_kk_gatekeeper",
+    "ai_kk_arbiter"
+  ],
+  "notes": [
+    "llm error turn 1: getaddrinfo ENOTFOUND neon-oai-proxy-4c6d3e.fly.dev"
+  ]
+}

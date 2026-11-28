@@ -1,0 +1,60 @@
+{
+  "mode": "without-skill",
+  "model": "claude-sonnet-5-5",
+  "modelFallbacks": [
+    {
+      "from": "claude-sonnet-5-5",
+      "to": "claude-haiku-4-5",
+      "atTurn": 9
+    }
+  ],
+  "startedAt": "2026-11-27T23:32:14.635Z",
+  "durationMs": 11264709,
+  "durationMsExcludingBackoff": 11055310,
+  "stopReason": "llm-error",
+  "turns": 45,
+  "llmCalls": 44,
+  "retries": 31,
+  "backoffMs": 209399,
+  "tokens": {
+    "prompt": 1290596,
+    "completion": 46820,
+    "total": 1337416,
+    "cachedPrompt": 0
+  },
+  "toolCalls": {
+    "bash": 73,
+    "read_file": 7,
+    "write_file": 13,
+    "edit_file": 13
+  },
+  "bashCalls": 73,
+  "flagsmithCalls": 24,
+  "checks": {
+    "features": {
+      "ok": false,
+      "detail": "ai_kk_courier: feature get failed"
+    },
+    "parity": {
+      "ok": false,
+      "detail": "eval ai_kk_courier failed"
+    },
+    "branch": {
+      "ok": true,
+      "detail": "8e71acd Move courier, gatekeeper and arbiter LLM config behind Flagsmith ai_kk_*"
+    },
+    "typecheck": {
+      "ok": false,
+      "detail": "npm install failed"
+    },
+    "overall": {
+      "ok": false,
+      "detail": "features:FAIL parity:FAIL branch:ok typecheck:FAIL"
+    }
+  },
+  "cleanedUpFeatures": [],
+  "notes": [
+    "model fallback: claude-sonnet-5-5 -> claude-haiku-4-5 (turn 9)",
+    "llm error turn 45: read ECONNRESET"
+  ]
+}

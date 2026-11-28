@@ -1,0 +1,81 @@
+{
+  "mode": "with-skill",
+  "model": "claude-sonnet-5-5",
+  "modelFallbacks": [
+    {
+      "from": "claude-sonnet-5-5",
+      "to": "claude-haiku-4-5",
+      "atTurn": 5
+    },
+    {
+      "from": "claude-sonnet-5-5",
+      "to": "claude-haiku-4-5",
+      "atTurn": 9
+    },
+    {
+      "from": "claude-sonnet-5-5",
+      "to": "claude-haiku-4-5",
+      "atTurn": 13
+    },
+    {
+      "from": "claude-sonnet-5-5",
+      "to": "claude-haiku-4-5",
+      "atTurn": 21
+    }
+  ],
+  "startedAt": "2026-11-27T23:12:09.195Z",
+  "durationMs": 1204903,
+  "durationMsExcludingBackoff": 519534,
+  "stopReason": "stop",
+  "turns": 45,
+  "llmCalls": 45,
+  "retries": 93,
+  "backoffMs": 685369,
+  "tokens": {
+    "prompt": 1266695,
+    "completion": 52004,
+    "total": 1318699,
+    "cachedPrompt": 173920
+  },
+  "toolCalls": {
+    "bash": 89,
+    "read_file": 3,
+    "write_file": 4,
+    "edit_file": 0
+  },
+  "bashCalls": 89,
+  "flagsmithCalls": 30,
+  "checks": {
+    "features": {
+      "ok": true,
+      "detail": "3/3 valid AIConfigValue v1 control"
+    },
+    "parity": {
+      "ok": true,
+      "detail": "PARITY PASS 3/3"
+    },
+    "branch": {
+      "ok": true,
+      "detail": "218c337 Migrate kk AI config to Flagsmith flags (ai_kk_courier, ai_kk_gatekeeper"
+    },
+    "typecheck": {
+      "ok": true,
+      "detail": "tsc --noEmit clean"
+    },
+    "overall": {
+      "ok": true,
+      "detail": "features:ok parity:ok branch:ok typecheck:ok"
+    }
+  },
+  "cleanedUpFeatures": [
+    "ai_kk_arbiter",
+    "ai_kk_courier",
+    "ai_kk_gatekeeper"
+  ],
+  "notes": [
+    "model fallback: claude-sonnet-5-5 -> claude-haiku-4-5 (turn 5)",
+    "model fallback: claude-sonnet-5-5 -> claude-haiku-4-5 (turn 9)",
+    "model fallback: claude-sonnet-5-5 -> claude-haiku-4-5 (turn 13)",
+    "model fallback: claude-sonnet-5-5 -> claude-haiku-4-5 (turn 21)"
+  ]
+}

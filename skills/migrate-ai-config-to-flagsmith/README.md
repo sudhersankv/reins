@@ -78,6 +78,26 @@ PR). Recorded as part of the hackathon demo video. -->
 
 ## Token count
 
+**Measured agent runs (WS9b bench, 2026-11-28):** reproducible harness
+[`bench/run-agent.mjs`](bench/run-agent.mjs) — a minimal tool-calling agent
+loop, same 3-call-site knock-knock migration, run with vs without the skill,
+success checked by the harness (valid flags, live parity, branch, `tsc
+--noEmit`). Model `claude-sonnet-5-5` (with recorded fallbacks), gateway
+heavily rate-limited (retries recorded; wall time shown with/without backoff).
+
+| mode | runs | success | median turns | median total tokens | median completion tokens | median wall (w/o backoff) |
+|---|---|---|---|---|---|---|
+| **with-skill** | 3 | **3/3 PASS** | 45 | 1,415,786 | 45,382 | 491s (416s) |
+| **without-skill** | 2 | **0/2 PASS** | 34 | 914,478 | 53,023 | 5,877s (5,839s) |
+
+Full rows: [bench/results/summary.md](bench/results/summary.md) (per-run JSON
+next to it). Honest notes: the baseline's cheap run (492k tokens) did almost
+nothing (a ±4-line diff, invalid flags, broken `tsc`, empty branch); its other
+run committed the code rewrite but never created the Flagsmith features and
+was then infra-killed by the rate-limited gateway. With-skill runs spend more
+prompt tokens (SKILL.md body + inventory/parity tooling output) but pass all
+four harness checks every time. One recorded infra retry (DNS blip, turn 1).
+
 **Scripted dry run (proxy), 2026-11-27, self-hosted Flagsmith 2.295.2, CLI v2:
 14 CLI calls, 1,863 bytes of CLI stdout ≈ 466 tokens (bytes/4).** Full flow:
 4 preflight reads, 2 `api -X POST` creates, 2 `flag enable`, 2 `feature get`

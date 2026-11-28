@@ -81,7 +81,10 @@ overrides working (`modelOverride` only when the flag is enabled).
 - **Instrumented proxy (measured):** 16 CLI calls, **2,037 bytes of CLI
   stdout (~509 tokens at bytes/4)** — every call used `--json --jq` with
   minimal fields.
-- **Agent session tokens:** not readable from inside the session (Claude Code
-  blocked at billing; `opencode run` broken on this machine; subagent depth
-  limit reached). To be filled from the parent session's stats or a rerun:
-  <!-- TODO(orchestrator): session delta in/out/cache tokens for this run -->
+- **Measured agent runs:** see [bench/results/summary.md](../bench/results/summary.md)
+  and the table in [../README.md](../README.md#token-count) — the WS9b bench
+  ran this exact migration 5 times (3 with-skill PASS, 2 without-skill FAIL)
+  with per-run token/turn/wall records.
+- **Agent session tokens for THIS run:** not readable from inside the session
+  (Claude Code blocked at billing; `opencode run` broken on this machine;
+  subagent depth limit reached). Superseded by the bench measurements above.

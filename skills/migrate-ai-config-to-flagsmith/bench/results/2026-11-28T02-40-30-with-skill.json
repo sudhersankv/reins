@@ -1,0 +1,55 @@
+{
+  "mode": "with-skill",
+  "model": "claude-sonnet-5-5",
+  "modelFallbacks": [],
+  "startedAt": "2026-11-28T02:40:31.212Z",
+  "durationMs": 490598,
+  "durationMsExcludingBackoff": 415869,
+  "stopReason": "stop",
+  "turns": 53,
+  "llmCalls": 53,
+  "retries": 17,
+  "backoffMs": 74729,
+  "tokens": {
+    "prompt": 2218930,
+    "completion": 43731,
+    "total": 2262661,
+    "cachedPrompt": 226096
+  },
+  "toolCalls": {
+    "bash": 84,
+    "read_file": 8,
+    "write_file": 7,
+    "edit_file": 5
+  },
+  "bashCalls": 84,
+  "flagsmithCalls": 21,
+  "checks": {
+    "features": {
+      "ok": true,
+      "detail": "3/3 valid AIConfigValue v1 control"
+    },
+    "parity": {
+      "ok": true,
+      "detail": "PARITY PASS 3/3"
+    },
+    "branch": {
+      "ok": true,
+      "detail": "538c4d3 Migrate AI config to Flagsmith flags (ai_kk_*)"
+    },
+    "typecheck": {
+      "ok": true,
+      "detail": "tsc --noEmit clean"
+    },
+    "overall": {
+      "ok": true,
+      "detail": "features:ok parity:ok branch:ok typecheck:ok"
+    }
+  },
+  "cleanedUpFeatures": [
+    "ai_kk_courier",
+    "ai_kk_gatekeeper",
+    "ai_kk_arbiter"
+  ],
+  "notes": []
+}

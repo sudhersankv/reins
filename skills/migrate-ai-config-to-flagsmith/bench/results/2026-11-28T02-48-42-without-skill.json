@@ -1,0 +1,51 @@
+{
+  "mode": "without-skill",
+  "model": "claude-sonnet-5-5",
+  "modelFallbacks": [],
+  "startedAt": "2026-11-28T02:48:42.770Z",
+  "durationMs": 488668,
+  "durationMsExcludingBackoff": 488668,
+  "stopReason": "stop",
+  "turns": 22,
+  "llmCalls": 22,
+  "retries": 0,
+  "backoffMs": 0,
+  "tokens": {
+    "prompt": 432314,
+    "completion": 59225,
+    "total": 491539,
+    "cachedPrompt": 0
+  },
+  "toolCalls": {
+    "bash": 53,
+    "read_file": 3,
+    "write_file": 1,
+    "edit_file": 3
+  },
+  "bashCalls": 53,
+  "flagsmithCalls": 13,
+  "checks": {
+    "features": {
+      "ok": false,
+      "detail": "ai_kk_courier: feature get failed"
+    },
+    "parity": {
+      "ok": false,
+      "detail": "eval ai_kk_courier failed"
+    },
+    "branch": {
+      "ok": true,
+      "detail": "b0cb721 Commons: no fallback to stale stats for human answers"
+    },
+    "typecheck": {
+      "ok": false,
+      "detail": "server/kk/llm.ts(24,22): error TS2551: Property 'modelId' does not exist on type 'LlmOpts'. Did you mean 'model'?\nserver/kk/llm.ts(33,32): error TS2339: Property 'reasoningEffort' does not exist on ty"
+    },
+    "overall": {
+      "ok": false,
+      "detail": "features:FAIL parity:FAIL branch:ok typecheck:FAIL"
+    }
+  },
+  "cleanedUpFeatures": [],
+  "notes": []
+}
