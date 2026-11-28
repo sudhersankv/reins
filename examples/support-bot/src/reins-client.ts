@@ -11,8 +11,10 @@
  * hero moment offline, never to measure the real system.
  */
 import {
+  chainPrompts,
   createReins,
   gitPrompts,
+  langfusePrompts,
   NullEventSink,
   type FlagSource,
   type Logger,
@@ -64,10 +66,85 @@ export interface ReinsFromEnvOptions {
   forceVariant?: VariantName;
 }
 
+// ---------------------------------------------------------------------------
+// Langfuse wiring (pure, exported for tests)
+// ---------------------------------------------------------------------------
+
+export interface LangfusePlan {
+  /** Send OTLP traces + quality scores to Langfuse. */
+  tracing: boolean;
+  /** "chain" = Langfuse prompt versions with git fallback; "git" = files only. */
+  promptStore: "chain" | "git";
+  /** Human-readable notes about degraded choices (missing keys, offline, typos). */
+  notes: string[];
+}
+
+/** Decide the Langfuse wiring from env-shaped inputs. No I/O — unit-testable. */
+export function planLangfuse(input: {
+  offline: boolean;
+  promptStoreEnv: string;
+  baseUrl: string;
+  publicKey: string;
+  secretKey: string;
+}): LangfusePlan {
+  const keysPresent =
+    input.baseUrl.length > 0 && input.publicKey.length > 0 && input.secretKey.length > 0;
+  const anyKeySet = input.baseUrl.length > 0 || input.publicKey.length > 0 || input.secretKey.length > 0;
+  const notes: string[] = [];
+
+  let tracing = false;
+  if (!input.offline && keysPresent) {
+    tracing = true;
+  } else if (!input.offline && anyKeySet) {
+    notes.push("LANGFUSE_* partially set — tracing disabled");
+  }
+
+  let promptStore: "chain" | "git" = "git";
+  if (input.promptStoreEnv === "langfuse") {
+    if (!input.offline && keysPresent) {
+      promptStore = "chain";
+    } else {
+      notes.push(
+        `PROMPT_STORE=langfuse but ${input.offline ? "--offline is set" : "LANGFUSE_* is incomplete"} — using git prompts`,
+      );
+    }
+  } else if (input.promptStoreEnv !== "git") {
+    notes.push(`unknown PROMPT_STORE "${input.promptStoreEnv}" — using git prompts`);
+  }
+  return { tracing, promptStore, notes };
+}
+
 export function createReinsFromEnv(opts: ReinsFromEnvOptions = {}): Reins {
   const offline = opts.offline === true || process.env.REINS_OFFLINE === "1";
+  const logger = opts.logger ?? console;
+
+  const lf = planLangfuse({
+    offline,
+    promptStoreEnv: env.promptStore,
+    baseUrl: env.langfuseBaseUrl,
+    publicKey: env.langfusePublicKey,
+    secretKey: env.langfuseSecretKey,
+  });
+  for (const note of lf.notes) logger.warn(`support-bot: ${note}`);
+  // Printed once per process (the factory is called once per CLI run).
+  logger.info(
+    lf.promptStore === "chain"
+      ? "support-bot: prompt store = langfuse (versions from Langfuse, git fallback)"
+      : "support-bot: prompt store = git",
+  );
+
   const common = {
-    prompts: gitPrompts({ dir: paths.prompts }),
+    prompts:
+      lf.promptStore === "chain"
+        ? chainPrompts(
+            langfusePrompts({
+              baseUrl: env.langfuseBaseUrl,
+              publicKey: env.langfusePublicKey,
+              secretKey: env.langfuseSecretKey,
+            }),
+            gitPrompts({ dir: paths.prompts }),
+          )
+        : gitPrompts({ dir: paths.prompts }),
     defaults: {
       support_bot: {
         model: SUPPORT_BOT_DEFAULT.model,
@@ -75,9 +152,19 @@ export function createReinsFromEnv(opts: ReinsFromEnvOptions = {}): Reins {
         params: { ...SUPPORT_BOT_DEFAULT.params },
       },
     },
-    ...(opts.logger ? { logger: opts.logger } : {}),
+    environment: "development",
+    logger,
     ...(env.collectorUrl && !offline
       ? { collector: { url: env.collectorUrl, ...(env.collectorKey ? { apiKey: env.collectorKey } : {}) } }
+      : {}),
+    ...(lf.tracing
+      ? {
+          langfuse: {
+            baseUrl: env.langfuseBaseUrl,
+            publicKey: env.langfusePublicKey,
+            secretKey: env.langfuseSecretKey,
+          },
+        }
       : {}),
   };
 

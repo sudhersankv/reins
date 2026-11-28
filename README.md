@@ -134,6 +134,15 @@ Concurrent approve-vs-breach races are resolved in favour of the breach.
 | Showcase | [`examples/support-bot`](examples/support-bot) | Support bot, traffic simulator, LLM judge, mock mode. |
 | Agent Skill (Track 04) | [`skills/migrate-ai-config-to-flagsmith`](skills/migrate-ai-config-to-flagsmith) | Moves hard-coded prompts, model ids and params out of a codebase into Flagsmith with the official CLI, dev first, parity-checked, human-approved. |
 
+## Langfuse integration
+
+Flagsmith has no Langfuse integration today; Reins adds one in both directions. The flag picks a prompt **version**,
+the SDK loads that version from Langfuse (falling back to git if Langfuse is down), and every run becomes a Langfuse
+trace tagged with its Flagsmith variant, tokens, cost, latency and quality score. Prompt and answer text are **not**
+sent unless you set `captureIO: true`; identities are sent only as hashes. Verified on self-hosted Langfuse 3.227.1:
+
+![A Langfuse trace tagged variant:concise, linked to prompt support_bot@3, with input withheld](docs/assets/langfuse-traces.png)
+
 ## How Reins differs
 
 | | Error-rate kill switches | Generic guarded rollouts | LaunchDarkly AgentControl | **Reins** |

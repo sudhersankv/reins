@@ -36,6 +36,12 @@ export const env = {
   collectorUrl: process.env.REINS_COLLECTOR_URL ?? "",
   collectorKey: process.env.REINS_COLLECTOR_KEY ?? "",
 
+  langfuseBaseUrl: process.env.LANGFUSE_BASE_URL ?? "",
+  langfusePublicKey: process.env.LANGFUSE_PUBLIC_KEY ?? "",
+  langfuseSecretKey: process.env.LANGFUSE_SECRET_KEY ?? "",
+  /** Prompt store selection: "git" (default) or "langfuse" (Langfuse versions, git fallback). */
+  promptStore: (process.env.PROMPT_STORE ?? "git").toLowerCase(),
+
   /** Fraction of v2 ("from memory") answers the mock confidently garbles. */
   mockDegradeRate: Number(process.env.MOCK_DEGRADE_RATE ?? 0.45),
   /** Wall-clock scale for simulated latency: 1 = real time, 0 = no sleep. */

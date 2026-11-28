@@ -132,6 +132,28 @@ The bot times the LLM call itself and passes it as `run.end({ latencyMs })`, so 
 round-trip never counts towards the latency guardrail, in Flagsmith events or in the Reins
 collector.
 
+## Langfuse (self-hosted prompt store + tracing)
+
+Flagsmith decides **which** prompt version and model each identity gets; Langfuse stores the
+prompt **text** and receives a trace of every run. Set the keys and both light up:
+
+| Variable | Effect |
+|---|---|
+| `LANGFUSE_BASE_URL` / `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | Every `run.end()` posts one OTLP generation (`/api/public/otel/v1/traces`) tagged `ai_support_bot` and `variant:<key>`, with model, tokens, cost, latency and error status; a judged run also posts a NUMERIC `quality` score. |
+| `PROMPT_STORE=langfuse` (default `git`) | Prompts are fetched from Langfuse **by version** (`support_bot@1` → version 1) via `chainPrompts(langfusePrompts(…), gitPrompts(…))` — Langfuse first, the git files in `prompts/` as automatic fallback. Traced generations then link to the exact Langfuse prompt version. |
+
+```powershell
+$env:PROMPT_STORE="langfuse"; pnpm --filter support-bot-example simulate -- --users 20 --rps 5 --minutes 1
+# prompt store = langfuse (versions from Langfuse, git fallback)  ← printed once at startup
+```
+
+**Privacy:** raw identities never leave the process (Langfuse `user.id` is the SHA-256 identity
+hash), and raw prompt/answer texts are **not** captured — the SDK's `captureIO` is off by
+default; traces carry metadata (variant, prompt ref, source, costs) only.
+
+`--offline` (or missing keys) disables both tracing and the Langfuse prompt store with a
+printed note; nothing fails.
+
 ## Scripts
 
 | Script | Purpose |
