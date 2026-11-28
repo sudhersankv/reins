@@ -1,5 +1,65 @@
 # Competitor Intelligence — TOGGLEWARS (WS3)
 
+## Run 3 — 2026-11-28, 10:00 IST (~34 h to deadline)
+
+### Run 3 executive summary
+
+1. **No new direct threats.** Only 6 new repos since run 2 (the wave is flattening): T01 apps, one T02 preflight, one perf-experiment tool. Zero new repos on prompt/llm/langfuse/openai/guardrail/eval. The one "flagsmith prompt" hit is our own public repo.
+2. **Correction (upgrade): ayushsurana2207/flagledger is closer to us than run 2 credited** — deep README read shows a model-as-flag (`ai_analyst` value picks claude-opus/sonnet, no redeploy), a Price check running 12 real Claude Opus/Haiku searches to measure true cost/call, surgical segment-override guardrails with approve/revert, drift alerts via signed webhooks, Feature Health writeback, live deployment. Still missing: prompts/params as flags, LLM *quality* evals, **automatic** rollback, Langfuse, rollout state machine, agent SDK.
+3. **Guardian stays generic** (0 AI-signal lines in README) but is feature-complete: 74 commits, added PAUSED/resume operator controls + structured incident records Nov 27, security hardening (fail-closed prod, HMAC, secret scrubbing). No AI pivot.
+4. **interface-wars tripled down (15→48 commits)**: 255 trials, registered grader + sensitivity analyses; headline now honestly reads "cli+skill won under the registered grader; stricter enrollment rule makes it inconclusive"; skill cut mean cost 63%, turns 10.2→5.1; the kickoff CLI-over-MCP claim is timestamped at 23:28 of the stream.
+5. **Judging pages unchanged** (rules, FAQ, scorecard identical to run 2). New signal: **submissions are LIVE** since Nov 27 (Telegram/organizer post); Luma mirror page exists. Nothing else new from organizers.
+
+### New entries since run 2 (all low threat)
+
+| Repo | Track | Idea | ★/commits | Note |
+|---|---|---|---|---|
+| Shobhnik13/perfflags | 01/03 | Turn flagged fixes into experiments measured by Lighthouse on real browsers; ship only the winner | 0/4 | Deployed Vercel; perf niche, not AI control |
+| human-j117/flagsmith-rollout-preflight | 02 | Agent turns ticket → intent.json; digest-gated single write | 0/1 | Has demo.mp4; thin |
+| MahiJain-11/ToggleWars-Dropoff_detective | 01 | Checkout drop-off A/B analytics | 0/2 | Early |
+| Krishna-Choudhary-06/flagsmith-ab-test · suman05-cloud/Toggle-Wars | 01 | T01 apps | low | Noise |
+| sudhersankv/reins | — | **ours** (public, as required) | — | Noted: our positioning is now publicly visible; expect look-alikes by Sunday — first-mover framing matters |
+
+### Movement of H-level threats (run 2 → run 3)
+
+| Repo | Commits | AI/LLM signals added? | Notes |
+|---|---|---|---|
+| Shubhamver45/flagsmith-guardian | 73 → 74, pushed 28th 04:26 | **No** (0 AI lines) | Added PAUSED/resume + incident records Nov 27; security hardening; feature-complete |
+| ayushsurana2207/flagledger | 7 (stalled) | **Yes — was already there** (model-as-flag, Claude price checks) | Upgrade to H-adjacent; see correction above |
+| tharunkumardeveloper/turnout | 100+, pushed 28th 01:27 | No | Still 10★; live URL up |
+| PDGamerSG/interface-wars | 15 → 48 | (is an AI experiment, not AI control) | Registered grader + sensitivity analyses; T04 skill ships in repo |
+| LangerSword/verdict (Docket) | 18 → 20 | No | Product site live |
+| 0xvikram/ship-safely | 8 (stalled) | No | Complete; upstream PRs #122/#123 open |
+| fierce-fly239/flag-circuit-breaker | 6 (stalled since 26th) | No | Likely final |
+| Also active: unity 24→27, incident-triage 15→16, FlagSmithOps 29→32, Docket 18→20. Stalled/complete: promote, CAVDAX, sansynx, migrate-parity (still no video), slack-approvals, prove-it-works, early-access, understudy, preflight, firebreak | | | |
+
+### Track 04 token bar (unchanged from run 2)
+
+No new serious skill entries. Bar stands: whole-job output ≤ ~1,600 tokens (ship-safely 1,638; incident-triage 1,679), SKILL.md ≤ ~1,300 tokens, with/without table (6+ entries), measured multi-run benchmarks (promote 20 trials; interface-wars 255). migrate-parity (21 commits) remains the only other migrate-family skill and still has no video and a "WIP" README.
+
+### Judging signals (run 3)
+
+- **Submissions are live** (organizer Telegram, Nov 27) via the site submit page.
+- Rules, FAQ, scorecard: **unchanged** since run 2 (re-fetched both pages).
+- Kickoff CLI-over-MCP preference now pinned to **23:28** of the stream (via interface-wars).
+- No new judge/organizer guidance posts found on X/LinkedIn/Telegram beyond the submissions-live reminder.
+
+### Recommendations (updated — top 5 concrete moves for T03)
+
+1. **Add a "How is this different" table to the README naming the adjacent entries** (they're public; naming them shows confidence): Guardian = Prometheus 5xx/p99 canary automation; FlagLedger = after-the-fact margin analytics with approved fixes; Reins = the AI runtime itself — prompts/model ids/params as flag values, quality+cost+latency budgets enforced at runtime, rollback automatic, experiments decided by Flagsmith Experimentation.
+2. **Video hero scene, non-negotiable**: live Langfuse quality score dips (or $/latency spikes) mid-rollout → automatic rollback → approval gate for any exposure increase → Flagsmith Experimentation panel deciding the AI variant. Show console and Flagsmith UI in one frame at least once; keep 15 s problem intro.
+3. **Steal FlagLedger's two best README devices**: a "delete Flagsmith" table (one row per Flagsmith feature doing real work in Reins: multivariate remote config for prompts/models, Experimentation + warehouse, Feature Health writeback, webhooks for drift, segment overrides for the exposure state machine) and a "things we learned about Flagsmith" list — both signal depth to judges.
+4. **Reuse/packaging proof**: one-command setup for strangers, deployed console with read-only judge access (URL + creds in the submission), test count + CI badge (~430), license. Deploy is "extra points" per the stream — we have it; say so.
+5. **T04**: publish the bench numbers (3/3 vs 0/2 baseline; ~11.8k completion tokens real repo, ~3k fixture) beside the bar table from run 2, and frame the skill as the only migrate-*AI-settings* entry. If a fresh genuine CLI/docs issue surfaced during the bench, file it — 5+ rivals already have upstream visibility.
+
+### Run 3 search queries (delta vs run 2)
+
+- Re-ran all run-2 queries (main `flagsmith` created>11-20, `"toggle wars"`, agent/skill/mcp, prompt/llm/langfuse/guardrail/eval, hackathon). Diff vs run-2 result files: +6 repos.
+- Commit-count movement on 30 known repos; AI-signal keyword grep (`llm|langfuse|prompt|openai|claude|gpt|token cost|model switch|quality score|ai agent`) on 5 leader READMEs; full README re-read of flagledger and interface-wars; meta (stars/homepage/topics) on 10 leaders.
+- Re-fetched hackathon main page + rules page (diff: none). Organizer channels: found "Submissions are now LIVE" (Telegram, Nov 27) + Luma mirror.
+
+---
+
 ## Run 2 — 2026-11-28, 03:00 IST (~41 h to deadline)
 
 ### Run 2 executive summary

@@ -8,7 +8,7 @@ and rolls it back automatically when it gets worse, even when nothing throws an 
 exposes more users waits for a named human to approve it.
 
 [![CI](https://github.com/sudhersankv/reins/actions/workflows/ci.yml/badge.svg)](https://github.com/sudhersankv/reins/actions/workflows/ci.yml)
-![tests](https://img.shields.io/badge/tests-350%2B-informational)
+![tests](https://img.shields.io/badge/tests-444-informational)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 > Built for TOGGLEWARS, the Flagsmith Experimentation Hackathon. **Track 03: Build on Open Source
@@ -46,9 +46,22 @@ own dashboard, and no further candidate traffic for the rest of the 12-minute ru
 
 ![Flagsmith's Feature Health tab after the rollback](docs/assets/flagsmith-unhealthy.png)
 
+## Try it live
+
+The authors' self-hosted stack is running on Fly.io. The console is open read-only for judges:
+
+| | URL | Access |
+|---|---|---|
+| Reins console | https://reins-control.fly.dev | token `8364f0fca2799b936f62d61974daa9bc` (read-only: every view, no actions), any name |
+| Self-hosted Flagsmith | https://reins-flagsmith.fly.dev | shown in the video |
+| Self-hosted Langfuse | https://reins-langfuse.fly.dev | shown in the video |
+
+Open `ai_live_demo` or `ai_hero_demo` to see a real automatic rollback, its breach numbers and the audit trail.
+
 ## How Flagsmith is used
 
-Flagsmith is not a side integration here; it is the control plane.
+Flagsmith is not a side integration here; it is the control plane. Take Flagsmith away and Reins has no traffic split,
+no variants, no kill switch, no experiments and no incident record.
 
 | Flagsmith feature | What Reins does with it |
 |---|---|
@@ -134,7 +147,7 @@ edit on its own.
 | Langfuse integration | [`packages/sdk`](packages/sdk/README.md#langfuse) | Prompts loaded by version from Langfuse; every run traced with its variant, tokens, cost and score. Flagsmith has no Langfuse integration today. |
 | One-command self-host | [`scripts/deploy-fly.mjs`](scripts/deploy-fly.mjs) | The whole stack on your Fly account. |
 | Showcase | [`examples/support-bot`](examples/support-bot) | Support bot, traffic simulator, LLM judge, mock mode. |
-| Agent Skill (Track 04) | [`skills/migrate-ai-config-to-flagsmith`](skills/migrate-ai-config-to-flagsmith) | Moves hard-coded prompts, model ids and params out of a codebase into Flagsmith with the official CLI, dev first, parity-checked, human-approved. |
+| Agent Skill (Track 04) | [`skills/migrate-ai-config-to-flagsmith`](skills/migrate-ai-config-to-flagsmith) | Moves hard-coded prompts, model ids and params out of a codebase into Flagsmith with the official CLI, dev first, parity-checked, human-approved. Measured on a real game codebase: with the skill 3/3 runs succeed (median 11.8k completion tokens); without it 0/2. |
 
 ## Langfuse integration
 
@@ -147,13 +160,32 @@ sent unless you set `captureIO: true`; identities are sent only as hashes. Verif
 
 ## How Reins differs
 
-| | Error-rate kill switches | Generic guarded rollouts | LaunchDarkly AgentControl | **Reins** |
-|---|---|---|---|---|
-| Catches a quietly worse answer (no errors) | ✗ | ✗ | ✓ | **✓** |
-| Watches token cost per variant | ✗ | ✗ | ✓ | **✓** |
-| Prompt versions out of the flag (git or Langfuse) | — | — | ✓ | **✓** |
-| Open source, self-hosted | varies | varies | ✗ (paid add-on) | **✓** |
-| Runs on Flagsmith | varies | varies | ✗ | **✓** |
+| | Error-rate kill switches | Guarded rollouts on HTTP metrics (5xx, p99) | Model-choice flags + cost dashboards | LaunchDarkly AgentControl | **Reins** |
+|---|---|---|---|---|---|
+| Catches a quietly worse answer (no errors) | ✗ | ✗ | ✗ | ✓ | **✓** |
+| Guardrail on token cost per variant, at runtime | ✗ | ✗ | after the fact | ✓ | **✓** |
+| Rolls back automatically | ✓ | ✓ | ✗ | ✓ | **✓** |
+| Prompt + model + params as one versioned config | ✗ | ✗ | model only | ✓ | **✓** |
+| Prompt text kept out of the flag (git or Langfuse) | — | — | — | ✓ | **✓** |
+| Open source, self-hosted, on Flagsmith | varies | varies | varies | ✗ (paid add-on) | **✓** |
+
+## What we learned building on Flagsmith
+
+Everything below was verified on a live self-hosted Flagsmith 2.295.2; details and payloads in [docs/infra.md](docs/infra.md).
+
+- **Experiment events go to Flagsmith Cloud by default.** The JS and Node SDKs default their events URL to
+  `events.api.flagsmith.com`; self-hosters must pin it or lose every exposure silently. The Reins SDK derives it from
+  your API URL.
+- **The control value is a labelled variant called `control`.** It's reserved: an option can't use that key, and
+  experiment results bucket control traffic under it.
+- **Experiments run through a hidden segment override.** Changing environment weights doesn't touch experiment traffic,
+  so a rollback during an experiment has to complete the experiment, not edit weights.
+- **Keys passed in `multivariate_options` at feature creation are silently dropped**, which leaves variants Experimentation
+  can't attribute. We reported it: [Flagsmith#9154](https://github.com/Flagsmith/flagsmith/issues/9154).
+- **Feature Health works on open source.** A webhook provider plus an `unhealthy` event puts the incident, with your
+  text, on the feature's Health tab. The `reason` needs both `text_blocks` and `url_blocks`.
+- **Postgres JIT can make experiment queries time out** ([#9132](https://github.com/Flagsmith/flagsmith/issues/9132)).
+  Managed Postgres won't let you `ALTER DATABASE`, so we pass `options=-c jit=off` in the connection string.
 
 ## Docs
 
