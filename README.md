@@ -121,7 +121,9 @@ exceeds 1.3× control. At least 30 runs per variant before judging.
 
 **The safety rule:** the system may make things safer on its own (roll back, pause). Anything that
 exposes more users (start, every step up, finalize) needs a named human, recorded in the audit trail.
-Concurrent approve-vs-breach races are resolved in favour of the breach.
+Concurrent approve-vs-breach races are resolved in favour of the breach. If someone edits the flag in the Flagsmith
+dashboard mid-rollout, Reins notices within one guard tick, pauses, and shows what changed; it never reverts a human's
+edit on its own.
 
 ## What's in the box
 
