@@ -209,7 +209,7 @@ describe("VerdictPanel — reasons rendered verbatim with numbers", () => {
     };
     render(<VerdictPanel evaluation={evaluation} atRollback />);
     const label = screen.getByTestId("verdict-at-rollback");
-    expect(label.textContent).toContain("Verdict at rollback");
+    expect(label.textContent).toContain("Rolled-back candidate");
     expect(label.textContent).toContain("evaluated");
     expect(screen.getByTestId("verdict-breach")).toBeTruthy();
   });

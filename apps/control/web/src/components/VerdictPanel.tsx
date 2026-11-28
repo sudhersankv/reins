@@ -40,11 +40,11 @@ export function VerdictPanel({
           style={{ margin: "var(--space-1) 0 0", color: "var(--muted)" }}
           data-testid="verdict-at-rollback"
         >
-          Verdict at rollback
+          Rolled-back candidate, still evaluated on its recorded runs
           {evaluation.evaluatedAt ? (
             <>
               {" "}
-              — evaluated <span className="num">{fmtTime(evaluation.evaluatedAt)}</span>
+              — as of <span className="num">{fmtTime(evaluation.evaluatedAt)}</span>
             </>
           ) : null}
         </p>
