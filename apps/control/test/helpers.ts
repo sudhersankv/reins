@@ -157,6 +157,16 @@ export class FakeAdmin implements AdminApi {
   ): Promise<FeatureStateRow> {
     if (this.shouldFail("putFeatureState")) throw new Error("flagsmith down");
     this.putCalls.push(overrides);
+    // Behave like the real API: the PUT changes the stored state.
+    if (overrides.controlValue !== undefined) {
+      this.stateRow.feature_state_value = overrides.controlValue;
+    }
+    if (overrides.weights) {
+      for (const v of this.stateRow.multivariate_feature_state_values) {
+        const w = overrides.weights.get(v.multivariate_feature_option);
+        if (w !== undefined) v.percentage_allocation = w;
+      }
+    }
     return row;
   }
 
@@ -168,6 +178,10 @@ export class FakeAdmin implements AdminApi {
   ): Promise<FeatureStateRow> {
     if (this.shouldFail("setOptionWeight")) throw new Error("flagsmith down");
     this.weightCalls.push({ optionId, weight });
+    const v = this.stateRow.multivariate_feature_state_values.find(
+      (x) => x.multivariate_feature_option === optionId,
+    );
+    if (v) v.percentage_allocation = weight; // realistic: the write sticks
     return row;
   }
 

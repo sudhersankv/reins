@@ -48,6 +48,12 @@ Safety properties (adversarial-review hardening):
   continues each tick and a breach supersedes the pending action.
 - **Advisory lock with reconnect (L4)**: if the lock connection dies the loop stops ticking
   and re-acquires with backoff; it never ticks without the lock.
+- **Drift detection**: each tick, active rollout-mode rollouts are compared with what Reins
+  last applied (candidate weight, enabled, control/candidate value hashes, option set). An
+  out-of-band change (dashboard edit) pauses the rollout (system, D4-safe) and audits
+  `drift_detected` with the diff — Reins never reverts the human's change. A human `resume`
+  accepts the current Flagsmith state as the new baseline (`drift_accepted`). Experiment
+  mode is skipped; Flagsmith read failures never produce a drift verdict.
 
 ## Rollout state machine (`src/rollout-machine.ts`, pure)
 

@@ -55,6 +55,7 @@ export function RolloutControls({
   busy,
   onAction,
   readOnly = false,
+  driftDiffs,
 }: {
   rollout: Rollout;
   environment: string;
@@ -63,6 +64,8 @@ export function RolloutControls({
   onAction: (action: RolloutAction) => Promise<void>;
   /** Viewer sessions (read-only demo access): every action is disabled. */
   readOnly?: boolean;
+  /** When paused by drift detection: the outside-change diff (from the audit trail). */
+  driftDiffs?: string[];
 }) {
   const [pending, setPending] = useState<{ action: RolloutAction; copy: ConfirmCopy } | null>(null);
 
@@ -101,6 +104,23 @@ export function RolloutControls({
 
       <Stepper rollout={rollout} />
 
+      {rollout.state === "paused" && (
+        <div className="error-box" role="status" data-testid="drift-banner" style={{ marginBottom: "var(--space-3)" }}>
+          {driftDiffs && driftDiffs.length > 0 ? (
+            <>
+              <strong>Changed outside Reins — paused.</strong>
+              <span style={{ display: "block", marginTop: "var(--space-1)" }}>
+                {driftDiffs.join(" · ")}
+              </span>
+              <span className="text-xs muted" style={{ display: "block", marginTop: "var(--space-1)" }}>
+                Nothing was reverted. Resume accepts the current Flagsmith state as the new baseline.
+              </span>
+            </>
+          ) : (
+            <strong>Paused — no weight changes until resumed.</strong>
+          )}
+        </div>
+      )}
       {actions.length > 0 ? (
         <div className="btn-row">
           {actions.map((a) => (

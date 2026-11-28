@@ -137,6 +137,15 @@ export function ConfigDetail({ env }: { env: string }) {
   const candidate = data.variants.find((v) => v.key === data.rollout?.candidateKey) ??
     data.variants.find((v) => v.key !== "control");
   const candidateWeight = candidate?.weight ?? 0;
+  // Drift banner: the latest drift_detected diff for the visible rollout, if any.
+  const driftEntry = data.rollout
+    ? [...data.audit]
+        .filter((a) => a.action === "drift_detected" && a.rolloutId === data.rollout!.id)
+        .sort((a, b) => b.id - a.id)[0]
+    : undefined;
+  const driftDiffs = Array.isArray(driftEntry?.details["diffs"])
+    ? (driftEntry!.details["diffs"] as string[])
+    : undefined;
 
   return (
     <main className="page detail">
@@ -205,6 +214,7 @@ export function ConfigDetail({ env }: { env: string }) {
                 busy={busy}
                 onAction={runAction}
                 readOnly={session.role === "viewer"}
+                driftDiffs={driftDiffs}
               />
             ) : (
               <NewRolloutForm

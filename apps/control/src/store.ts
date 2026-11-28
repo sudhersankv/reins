@@ -10,6 +10,7 @@ import pg from "pg";
 import type { RunRecord } from "reins/wire";
 import type { GuardrailThresholds, VariantStats } from "./guardrails.js";
 import { emptyStats } from "./guardrails.js";
+import type { DriftBaseline } from "./drift.js";
 import type { RolloutState } from "./rollout-machine.js";
 
 export type RolloutMode = "rollout" | "experiment";
@@ -48,6 +49,8 @@ export interface RolloutRow {
   updatedAt: string;
   /** Optimistic-concurrency token (H1); incremented on every successful update. */
   version: number;
+  /** What Reins last applied to Flagsmith (drift detection); null for pre-drift rows. */
+  baseline: DriftBaseline | null;
 }
 
 export interface NewRollout {
@@ -81,6 +84,7 @@ export interface RolloutPatch {
     | "resume_experiment"
     | null;
   pendingDetails?: Record<string, unknown> | null;
+  baseline?: DriftBaseline | null;
   lastError?: string | null;
 }
 
@@ -423,6 +427,7 @@ export class PostgresStore implements ControlStore {
       createdAt: (row["created_at"] as Date).toISOString(),
       updatedAt: (row["updated_at"] as Date).toISOString(),
       version: Number(row["version"] ?? 0),
+      baseline: (row["baseline"] as DriftBaseline | null) ?? null,
     };
   }
 
@@ -474,6 +479,9 @@ export class PostgresStore implements ControlStore {
     if (patch.pendingAction !== undefined) add("pending_action", patch.pendingAction);
     if (patch.pendingDetails !== undefined) {
       add("pending_details", patch.pendingDetails === null ? null : JSON.stringify(patch.pendingDetails));
+    }
+    if (patch.baseline !== undefined) {
+      add("baseline", patch.baseline === null ? null : JSON.stringify(patch.baseline));
     }
     if (patch.lastError !== undefined) add("last_error", patch.lastError);
     if (sets.length === 0) {
@@ -745,6 +753,7 @@ export class InMemoryStore implements ControlStore {
       createdAt: now,
       updatedAt: now,
       version: 0,
+      baseline: null,
     };
     this.rollouts.set(r.id, row);
     return structuredClone(row);
@@ -769,6 +778,7 @@ export class InMemoryStore implements ControlStore {
     if (patch.experimentId !== undefined) row.experimentId = patch.experimentId;
     if (patch.pendingAction !== undefined) row.pendingAction = patch.pendingAction;
     if (patch.pendingDetails !== undefined) row.pendingDetails = patch.pendingDetails;
+    if (patch.baseline !== undefined) row.baseline = patch.baseline;
     if (patch.lastError !== undefined) row.lastError = patch.lastError;
     row.version += 1;
     row.updatedAt = this.now().toISOString();

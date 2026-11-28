@@ -544,3 +544,124 @@ describe("L4 — advisory lock lifecycle", () => {
     await loop.stop();
   });
 });
+
+describe("drift detection (out-of-band changes)", () => {
+  /** Drive a rollout into canary with a captured baseline (start settles the weight). */
+  async function startInCanary() {
+    const { store, admin, loop } = setup();
+    const rollout = await store.createRollout(makeRollout({ state: "draft" }));
+    const started = await loop.applyEvent(rollout, "start", { kind: "human", name: "ada" });
+    expect(started.ok).toBe(true);
+    const fresh = (await store.getRollout(rollout.id))!;
+    expect(fresh.state).toBe("canary");
+    expect(fresh.baseline).not.toBe(null);
+    expect(fresh.baseline!.candidateWeight).toBe(5);
+    return { store, admin, loop, rollout: fresh };
+  }
+
+  it("candidate weight edited in the dashboard → paused with the diff, never reverted", async () => {
+    const { store, admin, loop, rollout } = await startInCanary();
+    admin.stateRow.multivariate_feature_state_values[0]!.percentage_allocation = 40; // dashboard edit
+
+    await loop.tick();
+
+    const fresh = (await store.getRollout(rollout.id))!;
+    expect(fresh.state).toBe("paused");
+    const drift = store.audit.find((a) => a.action === "drift_detected");
+    expect(drift).toBeDefined();
+    expect(drift!.details["diffs"]).toEqual(["candidate weight 5% → 40%"]);
+    // The human's edit is NOT reverted: no write after the initial start weight.
+    expect(admin.weightCalls).toEqual([{ optionId: 1001, weight: 5 }]);
+    // No Feature Health event for drift (audit-only by design).
+    expect(admin.healthEvents).toHaveLength(0);
+  });
+
+  it("flag disabled in the dashboard → paused", async () => {
+    const { store, admin, loop, rollout } = await startInCanary();
+    admin.stateRow.enabled = false;
+    await loop.tick();
+    expect((await store.getRollout(rollout.id))!.state).toBe("paused");
+    const drift = store.audit.find((a) => a.action === "drift_detected");
+    expect(drift!.details["diffs"]).toEqual(["flag enabled → disabled"]);
+  });
+
+  it("control value edited → paused (diff names the field, not the value)", async () => {
+    const { store, admin, loop, rollout } = await startInCanary();
+    admin.stateRow.feature_state_value = JSON.stringify({
+      reins: 1, variant: "control", model: "demo/edited", prompt: "demo@9",
+    });
+    await loop.tick();
+    expect((await store.getRollout(rollout.id))!.state).toBe("paused");
+    const drift = store.audit.find((a) => a.action === "drift_detected");
+    expect(drift!.details["diffs"]).toEqual(["control value changed outside Reins"]);
+    expect(JSON.stringify(drift!.details)).not.toContain("demo/edited");
+  });
+
+  it("option added or removed → paused", async () => {
+    const { store, admin, loop, rollout } = await startInCanary();
+    admin.features[0]!.multivariate_options.push({
+      id: 1002, key: "concise", string_value: "{}", default_percentage_allocation: 0,
+      type: "unicode", feature: 7,
+    });
+    await loop.tick();
+    expect((await store.getRollout(rollout.id))!.state).toBe("paused");
+    expect(store.audit.find((a) => a.action === "drift_detected")!.details["diffs"]).toEqual([
+      "options added outside Reins: 1002:concise",
+    ]);
+  });
+
+  it("no drift → no pause; identical state is quiet", async () => {
+    const { store, loop, rollout } = await startInCanary();
+    await loop.tick();
+    expect((await store.getRollout(rollout.id))!.state).toBe("canary");
+    expect(store.audit.some((a) => a.action === "drift_detected")).toBe(false);
+  });
+
+  it("Flagsmith read failure → no drift verdict, rollout untouched", async () => {
+    const { store, admin, loop, rollout } = await startInCanary();
+    admin.failAlways.add("getEnvFeatureState");
+    await loop.tick();
+    expect((await store.getRollout(rollout.id))!.state).toBe("canary");
+    expect(store.audit.some((a) => a.action === "drift_detected")).toBe(false);
+  });
+
+  it("experiment mode is skipped (Flagsmith owns the split)", async () => {
+    const { store, admin, loop } = setup();
+    const rollout = await store.createRollout(
+      makeRollout({ mode: "experiment", experimentId: 700, steps: [50], state: "full" }),
+    );
+    admin.experiments.push({ id: 700, name: "x", feature: 7, status: "running" });
+    admin.stateRow.multivariate_feature_state_values[0]!.percentage_allocation = 99;
+    await loop.tick();
+    expect((await store.getRollout(rollout.id))!.state).toBe("full");
+    expect(store.audit.some((a) => a.action === "drift_detected")).toBe(false);
+  });
+
+  it("human resume accepts the drifted state (drift_accepted); approve continues from there", async () => {
+    const { store, admin, loop, rollout } = await startInCanary();
+    admin.stateRow.multivariate_feature_state_values[0]!.percentage_allocation = 40;
+    await loop.tick(); // drift pause
+    expect((await store.getRollout(rollout.id))!.state).toBe("paused");
+
+    const pausedRow = (await store.getRollout(rollout.id))!;
+    const resumed = await loop.applyEvent(pausedRow, "resume", { kind: "human", name: "grace" });
+    expect(resumed.ok).toBe(true);
+    const accepted = store.audit.find((a) => a.action === "drift_accepted");
+    expect(accepted).toBeDefined();
+    expect(accepted!.actor).toBe("grace");
+    const afterResume = (await store.getRollout(rollout.id))!;
+    expect(afterResume.baseline!.candidateWeight).toBe(40); // accepted, not reverted
+
+    // Next tick: no new drift (the accepted state is the baseline).
+    await loop.tick();
+    expect((await store.getRollout(rollout.id))!.state).toBe("canary");
+    expect(store.audit.filter((a) => a.action === "drift_detected")).toHaveLength(1);
+
+    // Approve applies the NEXT step as usual.
+    const approved = await loop.applyEvent(afterResume, "approve", { kind: "human", name: "grace" });
+    expect(approved.ok).toBe(true);
+    expect(admin.weightCalls.at(-1)).toEqual({ optionId: 1001, weight: 25 });
+  });
+});
+
+

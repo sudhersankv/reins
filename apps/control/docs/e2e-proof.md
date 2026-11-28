@@ -167,3 +167,24 @@ GET /api/configs/ai_hero_demo?env=Development
 GET /api/configs?env=Development → ai_hero_demo: rollout rolled_back, rolloutActive false, health unhealthy
 POST /api/configs/ai_hero_demo/rollouts → 409 {"error":"resolve_required","rolloutId":"3e329991-…"}
 ```
+
+## 11. Out-of-band change detection — drift pause (2026-11-28, ~03:45–03:47 UTC)
+
+Each guard tick, active rollout-mode rollouts (canary/ramp/full) are compared with what
+Reins last applied (candidate weight, enabled, control/candidate value hashes, option set).
+A mismatch pauses the rollout (system; D4-safe), audits `drift_detected` with the diff, and
+optionally alerts the webhook — the human's change is NEVER reverted automatically. A human
+`resume` accepts the current Flagsmith state as the new baseline (`drift_accepted`).
+
+Live check with throwaway feature `ai_drift_demo` (Development; deleted afterwards):
+
+| UTC | Event |
+|---|---|
+| 03:45:08 | `start` (sudhi) → canary 5 %; baseline captured (weight 5, enabled, value hashes, option set) |
+| 03:45:1x | **Dashboard edit simulated**: candidate weight 5 → 25 via direct Flagsmith Admin API PUT |
+| 03:45:19 | guard tick: `pause` (system) + `drift_detected` `{"diffs":["candidate weight 5% → 25%"]}` — **within one 30 s tick**; weight NOT reverted (stays 25) |
+| 03:47:14 | `resume` (sudhi) → canary |
+| 03:47:15 | `drift_accepted` `{"candidateWeight":25,"enabled":true}` — the dashboard edit accepted as the new baseline |
+| after | `rollback` → rolled_back, `resolve` → done; feature `ai_drift_demo` deleted (204) |
+
+Post-checks: `/healthz` ok; `ai_hero_demo` still **rolled_back** (untouched for screenshots).

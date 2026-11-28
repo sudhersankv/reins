@@ -23,6 +23,7 @@
 import type { Logger } from "reins";
 import type { ControlConfig, ReinsEnvironment } from "./config.js";
 import { envByName } from "./config.js";
+import { buildSnapshot, diffBaseline, type DriftBaseline } from "./drift.js";
 import type { AdminApi } from "./flagsmith-admin.js";
 import { ExperimentConflictError } from "./flagsmith-admin.js";
 import type { Evaluation, Reason } from "./guardrails.js";
@@ -232,6 +233,20 @@ export class GuardLoop {
       return;
     }
 
+    // Out-of-band change detection: rollout mode, live-traffic states, nothing pending.
+    // Experiment mode is skipped (Flagsmith owns the split); paused-for-drift resumes via
+    // a human accepting the new baseline (drift_accepted).
+    if (
+      current.mode === "rollout" &&
+      current.pendingAction === null &&
+      (current.state === "canary" || current.state === "ramp" || current.state === "full")
+    ) {
+      const drifted = await this.checkDrift(current);
+      if (drifted) {
+        return; // paused this tick; guardrail evaluation continues next tick
+      }
+    }
+
     // Control arm = every run in the window NOT on the candidate (M2).
     const [control, perVariant] = await Promise.all([
       this.store.statsExcludingVariant(
@@ -257,6 +272,100 @@ export class GuardLoop {
       control,
       candidate,
     });
+  }
+
+  /**
+   * Compare the live env-default feature state with the Reins-applied baseline. On mismatch:
+   * pause (system; D4-safe), audit `drift_detected` with the diff, optional alert webhook.
+   * The human's change is NEVER reverted automatically. Returns true when a drift pause
+   * happened. Flagsmith read failures are tolerated (no verdict on a read error).
+   */
+  private async checkDrift(rollout: RolloutRow): Promise<boolean> {
+    const env = envByName(this.config, rollout.environment);
+    if (!env) {
+      return false;
+    }
+    if (rollout.baseline === null) {
+      // Row predates drift detection: adopt the current state silently (no verdict).
+      const baseline = await this.captureBaseline(rollout, env);
+      if (baseline !== null) {
+        await this.store
+          .updateRollout(rollout.id, { baseline }, rollout.version)
+          .catch(() => {});
+      }
+      return false;
+    }
+    const actual = await this.captureBaseline(rollout, env);
+    if (actual === null) {
+      return false; // read failure — no drift verdict
+    }
+    const diffs = diffBaseline(rollout.baseline, actual);
+    if (diffs.length === 0) {
+      return false;
+    }
+    this.logger.warn(
+      `guard loop: DRIFT on ${rollout.feature}/${rollout.environment}: ${diffs.join("; ")}`,
+    );
+    const paused = await this.applyEvent(rollout, "pause", { kind: "system" }, { drift: diffs });
+    if (!paused.ok) {
+      return false;
+    }
+    await this.store.addAudit({
+      rolloutId: rollout.id,
+      feature: rollout.feature,
+      environment: rollout.environment,
+      actor: "system",
+      action: "drift_detected",
+      details: { diffs },
+    });
+    await this.sendDriftAlert(rollout, diffs);
+    return true;
+  }
+
+  /** Read the live Flagsmith state as a drift snapshot. Null on read failure (tolerated). */
+  private async captureBaseline(
+    rollout: RolloutRow,
+    env: ReinsEnvironment,
+  ): Promise<DriftBaseline | null> {
+    try {
+      const [row, feature] = await Promise.all([
+        this.admin.getEnvFeatureState(env.key, rollout.featureId),
+        this.admin.getFeature(rollout.featureId),
+      ]);
+      return buildSnapshot(
+        rollout.candidateOptionId,
+        row,
+        feature.multivariate_options,
+      );
+    } catch (e) {
+      this.logger.warn(`guard loop: drift snapshot failed for ${rollout.feature}: ${String(e)}`);
+      return null;
+    }
+  }
+
+  private async sendDriftAlert(rollout: RolloutRow, diffs: string[]): Promise<void> {
+    const url = this.config.alertWebhookUrl;
+    if (!url) {
+      return;
+    }
+    try {
+      await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "drift_detected",
+          text: `Reins paused ${rollout.feature} (${rollout.candidateKey}) in ${rollout.environment}: changed outside Reins`,
+          rolloutId: rollout.id,
+          feature: rollout.feature,
+          environment: rollout.environment,
+          diffs,
+          ts: this.now().toISOString(),
+        }),
+        signal: AbortSignal.timeout(5_000),
+      });
+    } catch (e) {
+      this.logger.warn(`guard loop: drift alert webhook failed: ${String(e)}`);
+    }
   }
 
   /**
@@ -339,6 +448,29 @@ export class GuardLoop {
       if (fresh && fresh.pendingAction !== null) {
         await this.settlePending(fresh);
       }
+
+      // Drift: a human resume ACCEPTS the current Flagsmith state as the new baseline.
+      if (event === "resume" && current.mode === "rollout") {
+        const env = envByName(this.config, current.environment);
+        const baseline = env ? await this.captureBaseline(current, env) : null;
+        if (baseline !== null) {
+          const row = await this.store.getRollout(current.id);
+          if (row) {
+            await this.store.updateRollout(current.id, { baseline }, row.version);
+            await this.store.addAudit({
+              rolloutId: current.id,
+              feature: current.feature,
+              environment: current.environment,
+              actor: actorName,
+              action: "drift_accepted",
+              details: {
+                candidateWeight: baseline.candidateWeight,
+                enabled: baseline.enabled,
+              },
+            });
+          }
+        }
+      }
       return { ok: true, rollout: (await this.store.getRollout(current.id)) ?? current };
     }
     return { ok: false, code: "state_changed", error: "state changed, reload" };
@@ -416,9 +548,22 @@ export class GuardLoop {
       } else if (action === "resume_experiment") {
         await this.admin.startExperiment(env.key, requireExperimentId(rollout));
       }
+      // Keep the drift baseline in sync with what we just applied (same atomic update).
+      let baseline: DriftBaseline | undefined;
+      if (action === "set_weight" && rollout.mode === "rollout") {
+        baseline =
+          rollout.baseline === null
+            ? ((await this.captureBaseline(rollout, env)) ?? undefined) // first weight: full snapshot
+            : { ...rollout.baseline, candidateWeight: Number(rollout.pendingDetails?.["weight"]) };
+      }
       const cleared = await this.store.updateRollout(
         rollout.id,
-        { pendingAction: null, pendingDetails: null, lastError: null },
+        {
+          pendingAction: null,
+          pendingDetails: null,
+          lastError: null,
+          ...(baseline !== undefined ? { baseline } : {}),
+        },
         rollout.version,
       );
       if (!cleared) {

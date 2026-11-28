@@ -30,6 +30,10 @@ export function auditLabel(action: string, actor: string): string {
       return "Incident resolved";
     case "resolve_applied":
       return "Marked healthy in Flagsmith";
+    case "drift_detected":
+      return "Changed outside Reins — paused";
+    case "drift_accepted":
+      return "Outside changes accepted — resumed";
     case "side_effect_failed":
       return "Side effect failed — retrying";
     default:
@@ -57,6 +61,11 @@ function reasonMessages(value: unknown): string[] | null {
 }
 
 function detailsText(details: Record<string, unknown>): string | null {
+  // Drift entries carry the before/after diff lines.
+  const diffs = details["diffs"];
+  if (Array.isArray(diffs) && diffs.length > 0) {
+    return diffs.map((d) => String(d)).join("\n");
+  }
   // Breach entries carry the evaluation (with reason lines) nested.
   const fromEvaluation = reasonMessages(details["evaluation"]);
   if (fromEvaluation && fromEvaluation.length > 0) return fromEvaluation.join("\n");
