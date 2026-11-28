@@ -38,9 +38,12 @@ function Row({ config }: { config: ConfigSummary }) {
       </td>
       <td className="num">{candWeight}%</td>
       <td>
-        {config.activeRollout ? (
-          <span className={`state-badge ${config.activeRollout.state}`}>
-            {config.activeRollout.state}
+        {config.rollout ? (
+          <span
+            className={`state-badge ${config.rollout.state}`}
+            title={config.rolloutActive ? "candidate has live traffic" : "not live"}
+          >
+            {config.rollout.state}
           </span>
         ) : (
           <span className="faint">—</span>

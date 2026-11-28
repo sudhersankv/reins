@@ -104,6 +104,8 @@ export type GuardrailVerdict = "insufficient_data" | "healthy" | "breach";
 export interface Evaluation {
   verdict: GuardrailVerdict;
   reasons: Reason[];
+  /** When the guard computed this verdict (kept fresh even after a rollback). */
+  evaluatedAt?: string;
 }
 
 export interface AuditEntry {
@@ -138,7 +140,10 @@ export interface ConfigSummary {
   enabled: boolean;
   health: "healthy" | "unhealthy";
   variants: VariantView[];
-  activeRollout: Rollout | null;
+  /** Latest non-done rollout — a rolled-back incident stays visible until resolved. */
+  rollout: Rollout | null;
+  /** True only when the candidate has live traffic (canary/ramp/full/paused). */
+  rolloutActive: boolean;
 }
 
 export interface ConfigListResponse {
@@ -154,7 +159,11 @@ export interface ConfigDetailResponse {
   stats: Record<string, VariantStats>;
   timeseries: TimeseriesBucket[];
   evaluation: Evaluation | null;
+  /** Latest non-done rollout — including rolled_back, so an incident stays visible. */
   rollout: Rollout | null;
+  rolloutActive: boolean;
+  /** Server-side data warnings, e.g. unexpected variant labels in runs. */
+  warnings?: string[];
   audit: AuditEntry[];
 }
 
@@ -190,7 +199,8 @@ export type RolloutAction =
   | "resume"
   | "rollback"
   | "finalize"
-  | "resolve";
+  | "resolve"
+  | "cancel";
 
 // ---------------------------------------------------------------------------
 // client

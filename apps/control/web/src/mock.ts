@@ -261,6 +261,7 @@ export function createMockApi(): ApiClient {
 
   function summary(): ConfigSummary {
     const rb = rolledBack();
+    const done = state.rollout.state === "done";
     return {
       id: 5,
       name: "ai_guard_demo",
@@ -282,7 +283,10 @@ export function createMockApi(): ApiClient {
           rawValue: JSON.stringify(CANDIDATE_VALUE),
         },
       ],
-      activeRollout: { ...state.rollout, currentWeight: rb ? 0 : state.rollout.currentWeight },
+      rollout: done
+        ? null
+        : { ...state.rollout, currentWeight: rb ? 0 : state.rollout.currentWeight },
+      rolloutActive: ["canary", "ramp", "full", "paused"].includes(state.rollout.state),
     };
   }
 
@@ -309,7 +313,8 @@ export function createMockApi(): ApiClient {
         rawValue: "{}",
       },
     ],
-    activeRollout: null,
+    rollout: null,
+    rolloutActive: false,
   };
 
   return {
@@ -341,6 +346,8 @@ export function createMockApi(): ApiClient {
           timeseries: [],
           evaluation: null,
           rollout: null,
+          rolloutActive: false,
+          warnings: [],
           audit: [],
         };
       }
@@ -357,6 +364,8 @@ export function createMockApi(): ApiClient {
       }
       const control = controlStats();
       const candidate = candidateStats();
+      const done = state.rollout.state === "done";
+      const evalNow = evaluation();
       return {
         feature: { id: 5, name: "ai_guard_demo", enabled: true },
         environment: env,
@@ -367,8 +376,10 @@ export function createMockApi(): ApiClient {
         ],
         stats: { control, candidate },
         timeseries: timeseries(),
-        evaluation: evaluation(),
-        rollout: { ...state.rollout },
+        evaluation: done ? null : { ...evalNow, evaluatedAt: new Date().toISOString() },
+        rollout: done ? null : { ...state.rollout },
+        rolloutActive: ["canary", "ramp", "full", "paused"].includes(state.rollout.state),
+        warnings: [],
         audit: [...state.audit],
       };
     },

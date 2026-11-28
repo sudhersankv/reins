@@ -669,6 +669,15 @@ label.field {
   color: var(--fg);
   font-weight: 600;
 }
+.step.stopped .dot {
+  background: var(--breached);
+  border-color: var(--breached);
+  box-shadow: 0 0 0 3px var(--breached-dim);
+}
+.step.stopped .pct {
+  color: var(--breached);
+  font-weight: 600;
+}
 .step .bar {
   width: 42px;
   height: 2px;

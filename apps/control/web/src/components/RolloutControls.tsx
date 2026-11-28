@@ -17,6 +17,7 @@ function Stepper({ rollout }: { rollout: Rollout }) {
       </p>
     );
   }
+  const stopped = rollout.state === "rolled_back";
   return (
     <div className="stepper" aria-label="rollout steps">
       {rollout.steps.map((pct, i) => {
@@ -25,8 +26,10 @@ function Stepper({ rollout }: { rollout: Rollout }) {
             ? "past"
             : i < rollout.stepIndex
               ? "past"
-              : i === rollout.stepIndex && rollout.state !== "draft" && rollout.state !== "rolled_back"
-                ? "current"
+              : i === rollout.stepIndex && rollout.state !== "draft"
+                ? stopped
+                  ? "stopped"
+                  : "current"
                 : "";
         return (
           <div className={`step ${cls}`} key={pct}>
@@ -105,7 +108,7 @@ export function RolloutControls({
               key={a}
               type="button"
               data-testid={`action-${a}`}
-              className={a === "rollback" ? "btn danger" : a === "pause" ? "btn" : "btn primary"}
+              className={a === "rollback" || a === "cancel" ? "btn danger" : a === "pause" ? "btn" : "btn primary"}
               disabled={busy || rollout.pendingAction !== null || readOnly}
               title={readOnly ? "read-only access" : undefined}
               onClick={() => ask(a)}
@@ -119,6 +122,16 @@ export function RolloutControls({
           {rollout.state === "done"
             ? "This rollout is closed. Start a new one to ship the next candidate."
             : "No actions available in this state."}
+        </p>
+      )}
+
+      {rollout.state === "rolled_back" && (
+        <p
+          className="text-sm"
+          style={{ margin: "var(--space-3) 0 0", color: "var(--approaching)" }}
+          data-testid="incident-note"
+        >
+          Rolled back — resolve the incident to start a new rollout.
         </p>
       )}
 

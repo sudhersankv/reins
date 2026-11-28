@@ -34,7 +34,8 @@ describe("mock mode — scripted demo follows control-api.md shapes", () => {
     const list = await api.listConfigs("Development");
     const demo = list.configs.find((c) => c.name === "ai_guard_demo");
     expect(demo?.health).toBe("unhealthy");
-    expect(demo?.activeRollout?.state).toBe("rolled_back");
+    expect(demo?.rollout?.state).toBe("rolled_back");
+    expect(demo?.rolloutActive).toBe(false);
   });
 
   it("supports the full action vocabulary for click-through demos", async () => {

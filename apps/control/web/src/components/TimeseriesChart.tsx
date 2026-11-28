@@ -11,15 +11,90 @@ const MARKER_ACTIONS = new Set([
   "create_rollout",
   "start",
   "approve",
+  "pause",
+  "resume",
+  "cancel",
   "finalize",
   "resolve",
   "breach",
   "manual_rollback",
   "rollback_applied",
   "set_weight_applied",
+  "finalize_applied",
+  "resolve_applied",
 ]);
 
 const BREACH_ACTIONS = new Set(["breach", "manual_rollback", "rollback_applied"]);
+
+/** Short, human-friendly marker labels — same vocabulary as the audit trail. */
+const MARKER_LABEL: Record<string, string> = {
+  create_rollout: "created",
+  start: "start",
+  approve: "approved",
+  pause: "paused",
+  resume: "resumed",
+  cancel: "cancelled",
+  finalize: "finalized",
+  resolve: "resolved",
+  breach: "breach",
+  manual_rollback: "rolled back",
+  rollback_applied: "rolled back",
+  set_weight_applied: "weight set",
+  finalize_applied: "promoted",
+  resolve_applied: "marked healthy",
+};
+
+export interface ChartMarker {
+  x: number;
+  action: string;
+  isBreach: boolean;
+  key: number;
+}
+
+export interface MergedMarker {
+  x: number;
+  label: string;
+  isBreach: boolean;
+  key: number;
+}
+
+/** Merge distance: ~2% of the chart's inner width. */
+export function mergeDistancePx(innerWidth: number): number {
+  return innerWidth * 0.02;
+}
+
+/**
+ * Merge markers that are closer than ~2% of the inner width into one marker
+ * whose label lists the events in order ("start · weight set"). Breach styling
+ * wins within a group; duplicate labels collapse ("rolled back", not
+ * "rolled back · rolled back").
+ */
+export function mergeMarkers(markers: ChartMarker[], innerWidth: number): MergedMarker[] {
+  const sorted = [...markers].sort((a, b) => a.x - b.x);
+  const threshold = mergeDistancePx(innerWidth);
+  const groups: ChartMarker[][] = [];
+  for (const m of sorted) {
+    const group = groups[groups.length - 1];
+    if (group && m.x - group[group.length - 1]!.x <= threshold) {
+      group.push(m);
+    } else {
+      groups.push([m]);
+    }
+  }
+  return groups.map((group) => {
+    const labels: string[] = [];
+    for (const m of group) {
+      const label = MARKER_LABEL[m.action] ?? m.action;
+      if (labels[labels.length - 1] !== label && !labels.includes(label)) labels.push(label);
+    }
+    return {
+      x: group[0]!.x,
+      label: labels.join(" · "),
+      isBreach: group.some((m) => m.isBreach),
+      key: group[0]!.key,
+    };
+  });
+}
 
 function metricValue(b: TimeseriesBucket, m: Metric): number | null {
   if (m === "quality") return b.meanScore;
@@ -104,7 +179,7 @@ export function TimeseriesChart({
       };
     });
 
-    const markers = audit
+    const rawMarkers = audit
       .filter((a) => MARKER_ACTIONS.has(a.action))
       .map((a) => {
         const t = new Date(a.ts).getTime();
@@ -113,6 +188,7 @@ export function TimeseriesChart({
         return { x: x(t), action: a.action, isBreach, key: a.id };
       })
       .filter((m): m is NonNullable<typeof m> => m !== null);
+    const markers = mergeMarkers(rawMarkers, W - PAD.left - PAD.right);
 
     return { paths, yTicks, xTicks, markers, empty: false };
   }, [series, audit, metric]);
@@ -158,7 +234,7 @@ export function TimeseriesChart({
               {t.label}
             </text>
           ))}
-          {markers.map((m) => (
+          {markers.map((m, i) => (
             <g key={m.key}>
               <line
                 x1={m.x}
@@ -171,12 +247,12 @@ export function TimeseriesChart({
               />
               <text
                 x={m.x + 3}
-                y={PAD.top + 8}
+                y={PAD.top + 8 + (i % 2) * 9}
                 fontSize="8"
                 fill={m.isBreach ? "var(--breached)" : "var(--muted)"}
                 fontFamily="var(--font-mono)"
               >
-                {m.action}
+                {m.label}
               </text>
             </g>
           ))}

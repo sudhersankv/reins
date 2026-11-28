@@ -35,8 +35,8 @@ function rollout(over: Partial<Rollout> = {}): Rollout {
 }
 
 describe("legalActions (mirrors the server state machine, D4)", () => {
-  it("draft: only Start — never Approve (D4 ordering)", () => {
-    expect(legalActions("draft", 0, STEPS)).toEqual(["start"]);
+  it("draft: Start + Cancel — never Approve (D4 ordering)", () => {
+    expect(legalActions("draft", 0, STEPS)).toEqual(["start", "cancel"]);
     expect(legalActions("draft", 0, STEPS)).not.toContain("approve");
   });
 
@@ -78,8 +78,9 @@ describe("needsConfirm (D4: exposure-increasing actions confirm)", () => {
     expect(needsConfirm("finalize")).toBe(true);
     expect(needsConfirm("resume")).toBe(true);
     expect(needsConfirm("rollback")).toBe(true);
+    expect(needsConfirm("resolve")).toBe(true);
+    expect(needsConfirm("cancel")).toBe(true);
     expect(needsConfirm("pause")).toBe(false);
-    expect(needsConfirm("resolve")).toBe(false);
   });
 });
 
@@ -120,5 +121,18 @@ describe("confirmCopy (exact before → after numbers)", () => {
       "Development",
     );
     expect(copy.what).toContain("experiment completes with control");
+  });
+
+  it("resolve states it marks Feature Health healthy", () => {
+    const copy = confirmCopy("resolve", rollout({ state: "rolled_back", currentWeight: 0 }), "Development");
+    expect(copy.title).toBe("Resolve incident?");
+    expect(copy.what).toContain("marked healthy again in Flagsmith");
+    expect(copy.fine).toContain("Marks the incident resolved and Flagsmith Feature Health healthy");
+  });
+
+  it("cancel abandons a draft with no traffic change", () => {
+    const copy = confirmCopy("cancel", rollout({ state: "draft", currentWeight: 0 }), "Development");
+    expect(copy.what).toContain("no traffic changes");
+    expect(copy.danger).toBe(true);
   });
 });

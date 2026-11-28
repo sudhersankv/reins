@@ -12,7 +12,7 @@ import type { Rollout, RolloutAction, RolloutState } from "../api";
 export function legalActions(state: RolloutState, stepIndex: number, steps: number[]): RolloutAction[] {
   switch (state) {
     case "draft":
-      return ["start"];
+      return ["start", "cancel"];
     case "canary":
     case "ramp": {
       const atLastStep = stepIndex >= steps.length - 1;
@@ -29,9 +29,17 @@ export function legalActions(state: RolloutState, stepIndex: number, steps: numb
   }
 }
 
-/** Does this action increase exposure? → must confirm (D4). Rollback also confirms (destructive). */
+/** Does this action increase exposure or close an incident? → must confirm (D4). Pause acts immediately. */
 export function needsConfirm(action: RolloutAction): boolean {
-  return action === "start" || action === "approve" || action === "finalize" || action === "resume" || action === "rollback";
+  return (
+    action === "start" ||
+    action === "approve" ||
+    action === "finalize" ||
+    action === "resume" ||
+    action === "rollback" ||
+    action === "resolve" ||
+    action === "cancel"
+  );
 }
 
 export interface ConfirmCopy {
@@ -116,8 +124,16 @@ export function confirmCopy(
       return {
         title: "Resolve incident?",
         what: `The rollout closes and ${rollout.feature} is marked healthy again in Flagsmith.`,
-        fine: "",
-        button: "Resolve",
+        fine: `Marks the incident resolved and Flagsmith Feature Health healthy. Recorded under your name.`,
+        button: "Resolve incident",
+      };
+    case "cancel":
+      return {
+        title: "Cancel draft?",
+        what: `The draft rollout on ${rollout.feature} is abandoned — no traffic changes.`,
+        fine: `Use this to clear a draft you don't intend to start. Recorded under your name.`,
+        button: "Cancel draft",
+        danger: true,
       };
   }
 }
@@ -140,5 +156,7 @@ export function actionLabel(action: RolloutAction, rollout: Rollout): string {
       return "Finalize";
     case "resolve":
       return "Resolve";
+    case "cancel":
+      return "Cancel draft";
   }
 }

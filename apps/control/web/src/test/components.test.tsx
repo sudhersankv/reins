@@ -67,13 +67,26 @@ describe("RolloutControls — buttons shown per state (D4)", () => {
     expect(screen.queryByTestId("action-approve")).toBeNull();
   });
 
-  it("rolled_back shows Resolve only", () => {
+  it("rolled_back shows Resolve only, plus the incident note", () => {
     render(
       <RolloutControls {...base} rollout={rollout({ state: "rolled_back", currentWeight: 0 })} />,
     );
     expect(screen.getByTestId("action-resolve")).toBeTruthy();
     expect(screen.queryByTestId("action-rollback")).toBeNull();
     expect(screen.queryByTestId("action-approve")).toBeNull();
+    expect(screen.getByTestId("incident-note").textContent).toContain(
+      "resolve the incident to start a new rollout",
+    );
+  });
+
+  it("resolve opens a confirm dialog naming Feature Health", () => {
+    render(
+      <RolloutControls {...base} rollout={rollout({ state: "rolled_back", currentWeight: 0 })} />,
+    );
+    fireEvent.click(screen.getByTestId("action-resolve"));
+    const dlg = document.querySelector("dialog");
+    expect(dlg?.open).toBe(true);
+    expect(dlg?.textContent).toContain("marked healthy again in Flagsmith");
   });
 
   it("all actions disabled while a pendingAction is being retried", () => {
@@ -178,6 +191,27 @@ describe("VerdictPanel — reasons rendered verbatim with numbers", () => {
   it("null evaluation (no active rollout) renders its own state", () => {
     render(<VerdictPanel evaluation={null} />);
     expect(screen.getByTestId("verdict-none")).toBeTruthy();
+  });
+
+  it("at-rollback labels the verdict with evaluatedAt", () => {
+    const evaluation: Evaluation = {
+      verdict: "breach",
+      evaluatedAt: "2026-11-27T14:57:21.000Z",
+      reasons: [
+        {
+          rule: "quality",
+          message: "quality 0.45 vs 0.90, threshold −0.10",
+          controlValue: 0.9,
+          candidateValue: 0.45,
+          threshold: 0.1,
+        },
+      ],
+    };
+    render(<VerdictPanel evaluation={evaluation} atRollback />);
+    const label = screen.getByTestId("verdict-at-rollback");
+    expect(label.textContent).toContain("Verdict at rollback");
+    expect(label.textContent).toContain("evaluated");
+    expect(screen.getByTestId("verdict-breach")).toBeTruthy();
   });
 });
 

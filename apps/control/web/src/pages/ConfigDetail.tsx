@@ -95,7 +95,15 @@ export function ConfigDetail({ env }: { env: string }) {
         }
         await load();
       } catch (e) {
-        setActionError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e));
+        setActionError(
+          e instanceof ApiError && e.code === "resolve_required"
+            ? "An unresolved incident blocks a new rollout — resolve it first."
+            : e instanceof ApiError
+              ? e.message
+              : e instanceof Error
+                ? e.message
+                : String(e),
+        );
       } finally {
         setBusy(false);
       }
@@ -160,6 +168,16 @@ export function ConfigDetail({ env }: { env: string }) {
         </div>
       )}
 
+      {data.warnings && data.warnings.length > 0 && (
+        <div className="panel slim" role="note" style={{ marginBottom: "var(--space-3)" }}>
+          {data.warnings.map((w, i) => (
+            <p key={i} className="text-xs" style={{ margin: 0, color: "var(--approaching)" }}>
+              {w}
+            </p>
+          ))}
+        </div>
+      )}
+
       <div className="panel-grid two">
         <div>
           <h2 className="section-title">Variants · last {data.windowMinutes} min</h2>
@@ -174,7 +192,10 @@ export function ConfigDetail({ env }: { env: string }) {
 
         <div>
           <h2 className="section-title">Guard verdict</h2>
-          <VerdictPanel evaluation={data.evaluation} />
+          <VerdictPanel
+            evaluation={data.evaluation}
+            atRollback={data.rollout?.state === "rolled_back"}
+          />
           <div style={{ marginTop: "var(--space-4)" }}>
             {data.rollout && session ? (
               <RolloutControls
