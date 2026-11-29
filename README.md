@@ -12,7 +12,9 @@ exposes more users waits for a named human to approve it.
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
 > Built for TOGGLEWARS, the Flagsmith Experimentation Hackathon. **Track 03: Build on Open Source
-> Flagsmith.** Also entered: Track 04 (Agent Skill) and Track 01 (experiment).
+> Flagsmith.** Also entered: Track 04 ([Agent Skill](skills/migrate-ai-config-to-flagsmith)) and Track 01
+> ([experiment](docs/experiment.md): a concise prompt cut cost per answer by 40% at equal quality, decided by Flagsmith
+> Experimentation on real model calls).
 
 ---
 
@@ -197,6 +199,16 @@ Everything below was verified on a live self-hosted Flagsmith 2.295.2; details a
   text, on the feature's Health tab. The `reason` needs both `text_blocks` and `url_blocks`.
 - **Postgres JIT can make experiment queries time out** ([#9132](https://github.com/Flagsmith/flagsmith/issues/9132)).
   Managed Postgres won't let you `ALTER DATABASE`, so we pass `options=-c jit=off` in the connection string.
+
+## Known limitations
+
+- One control-service machine; a Postgres advisory lock keeps a second instance from running the guard loop, but there
+  is no hot standby.
+- The `X-Reins-Actor` name is trusted as given (v1); there is no per-user login yet.
+- Experiment mode uses the default guardrail thresholds; custom thresholds apply to rollouts only.
+- Latency includes the SDK's retries, so a rate-limited LLM gateway can trip the latency guardrail. In our real-LLM
+  experiment it did, twice, before we ran the final measurement.
+- The SDK is TypeScript only.
 
 ## Docs
 
