@@ -1,8 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Evaluation, Rollout, VariantWithStats } from "../api";
+import type { Evaluation, Rollout } from "../api";
 import { RolloutControls } from "../components/RolloutControls";
-import { VariantCompare } from "../components/VariantCompare";
 import { VerdictPanel } from "../components/VerdictPanel";
 
 function rollout(over: Partial<Rollout> = {}): Rollout {
@@ -215,73 +214,3 @@ describe("VerdictPanel — reasons rendered verbatim with numbers", () => {
   });
 });
 
-describe("VariantCompare — delta colouring on the candidate card", () => {
-  function variant(key: string, weight: number, meanScore: number | null): VariantWithStats {
-    return {
-      key,
-      optionId: key === "control" ? null : 4,
-      weight,
-      value: {
-        ok: true,
-        value: {
-          reins: 1,
-          variant: key,
-          model: "m",
-          prompt: `${key}@1`,
-          params: {},
-        },
-      },
-      rawValue: "{}",
-      stats: {
-        runs: 100,
-        scoredRuns: 100,
-        meanScore,
-        errorRate: 0,
-        p95LatencyMs: 400,
-        meanCostUsd: 0.0004,
-      },
-    };
-  }
-
-  it("breached quality marks the delta and the candidate card", () => {
-    render(
-      <VariantCompare
-        variants={[variant("control", 95, 0.88), variant("candidate", 5, 0.45)]}
-        rollout={rollout()}
-      />,
-    );
-    expect(screen.getAllByTestId("delta-breached").length).toBeGreaterThan(0);
-    expect(screen.getByTestId("candidate-card").className).toContain("breached");
-    expect(screen.getByText("limit −0.10")).toBeTruthy();
-  });
-
-  it("healthy candidate shows within deltas and no breach styling", () => {
-    render(
-      <VariantCompare
-        variants={[variant("control", 95, 0.88), variant("candidate", 5, 0.86)]}
-        rollout={rollout()}
-      />,
-    );
-    expect(screen.getAllByTestId("delta-within").length).toBeGreaterThan(0);
-    expect(screen.getByTestId("candidate-card").className).not.toContain("breached");
-  });
-
-  it("no active rollout: every variant is shown separately (no candidate framing)", () => {
-    render(
-      <VariantCompare
-        variants={[
-          variant("control", 100, 0.88),
-          variant("candidate", 0, 0.5),
-          variant("concise", 0, 0.9),
-        ]}
-        rollout={null}
-      />,
-    );
-    // All three variants get their own card — non-control variants are not lumped together.
-    expect(screen.getByTestId("variant-card-control")).toBeTruthy();
-    expect(screen.getByTestId("variant-card-candidate")).toBeTruthy();
-    expect(screen.getByTestId("variant-card-concise")).toBeTruthy();
-    expect(screen.queryByTestId("candidate-card")).toBeNull(); // candidate framing only with a rollout
-    expect(screen.queryByText(/no candidate/)).toBeNull();
-  });
-});

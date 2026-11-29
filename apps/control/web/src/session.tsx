@@ -10,6 +10,11 @@ import { createMockApi } from "./mock";
 
 const LS_KEY = "reins.session.v1";
 export const MOCK = import.meta.env.VITE_MOCK === "1";
+/**
+ * Public read-only viewer token for `#/console?demo=1`. Injected at build time
+ * (`$env:VITE_DEMO_VIEWER_TOKEN=...; pnpm build`); never committed.
+ */
+export const DEMO_VIEWER_TOKEN: string = (import.meta.env.VITE_DEMO_VIEWER_TOKEN as string | undefined) ?? "";
 export const FLAGSMITH_URL: string =
   (import.meta.env.VITE_FLAGSMITH_URL as string | undefined) ?? "https://reins-flagsmith.fly.dev";
 

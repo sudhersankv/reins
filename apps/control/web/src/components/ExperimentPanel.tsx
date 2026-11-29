@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, type ExperimentResults, type Rollout } from "../api";
+import { MonoLabel, Panel } from "../design";
 import { useSession } from "../session";
 
 function renderUnknown(label: string, value: unknown) {
@@ -69,8 +70,8 @@ export function ExperimentPanel({ rollout }: { rollout: Rollout }) {
   const lift = results?.["lift"];
 
   return (
-    <section className="panel" aria-label="experiment results">
-      <h2 className="section-title">Flagsmith experiment #{data?.experimentId ?? rollout.experimentId}</h2>
+    <Panel as="section" className="experiment-panel" aria-label="experiment results">
+      <header className="panel-head"><MonoLabel>Flagsmith experiment #{data?.experimentId ?? rollout.experimentId}</MonoLabel></header>
       {error ? (
         <div className="error-box" role="alert">
           {error}
@@ -115,6 +116,6 @@ export function ExperimentPanel({ rollout }: { rollout: Rollout }) {
           {results && renderUnknown("Flagsmith results payload", results)}
         </>
       )}
-    </section>
+    </Panel>
   );
 }

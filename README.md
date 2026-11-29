@@ -1,4 +1,4 @@
-# Reins
+<h1><img src="docs/assets/brand/reins-logo-dark.svg#gh-light-mode-only" alt="Reins" height="44"><img src="docs/assets/brand/reins-logo.svg#gh-dark-mode-only" alt="Reins" height="44"></h1>
 
 **Runtime control for AI agents on self-hosted, open-source Flagsmith.**
 

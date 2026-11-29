@@ -4,8 +4,8 @@ import type { AuditEntry, TimeseriesBucket } from "../api";
 type Metric = "quality" | "p95" | "cost";
 
 const W = 720;
-const H = 200;
-const PAD = { top: 12, right: 12, bottom: 22, left: 46 };
+const H = 220;
+const PAD = { top: 12, right: 30, bottom: 26, left: 52 };
 
 const MARKER_ACTIONS = new Set([
   "create_rollout",
@@ -223,14 +223,14 @@ export function TimeseriesChart({
         >
           {yTicks.map((t, i) => (
             <g key={i}>
-              <line x1={PAD.left} x2={W - PAD.right} y1={t.y} y2={t.y} stroke="var(--border)" strokeWidth="1" />
-              <text x={PAD.left - 6} y={t.y + 3} textAnchor="end" fontSize="9" fill="var(--faint)" fontFamily="var(--font-mono)">
+              <line x1={PAD.left} x2={W - PAD.right} y1={t.y} y2={t.y} stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+              <text x={PAD.left - 6} y={t.y + 3} textAnchor="end" fontSize="11" fill="var(--r-muted)" fontFamily="var(--r-font-mono)">
                 {t.label}
               </text>
             </g>
           ))}
           {xTicks.map((t, i) => (
-            <text key={i} x={t.x} y={H - 6} textAnchor="middle" fontSize="9" fill="var(--faint)" fontFamily="var(--font-mono)">
+            <text key={i} x={t.x} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--r-muted)" fontFamily="var(--r-font-mono)">
               {t.label}
             </text>
           ))}
@@ -241,16 +241,16 @@ export function TimeseriesChart({
                 x2={m.x}
                 y1={PAD.top}
                 y2={H - PAD.bottom}
-                stroke={m.isBreach ? "var(--breached)" : "var(--candidate)"}
+                stroke={m.isBreach ? "var(--r-coral)" : "rgba(251,250,249,0.25)"}
                 strokeWidth={m.isBreach ? 2 : 1}
                 strokeDasharray={m.isBreach ? "" : "3 3"}
               />
               <text
                 x={m.x + 3}
                 y={PAD.top + 8 + (i % 2) * 9}
-                fontSize="8"
-                fill={m.isBreach ? "var(--breached)" : "var(--muted)"}
-                fontFamily="var(--font-mono)"
+                fontSize="10"
+                fill={m.isBreach ? "var(--r-coral)" : "var(--r-muted)"}
+                fontFamily="var(--r-font-mono)"
               >
                 {m.label}
               </text>
@@ -261,7 +261,7 @@ export function TimeseriesChart({
               key={p.variant}
               d={p.d}
               fill="none"
-              stroke={p.variant === "control" ? "var(--control)" : "var(--candidate)"}
+              stroke={p.variant === "control" ? "var(--r-secondary)" : "var(--r-coral)"}
               strokeWidth={p.variant === "control" ? 1.5 : 2}
               strokeLinejoin="round"
             />

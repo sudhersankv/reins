@@ -79,31 +79,56 @@ function detailsText(details: Record<string, unknown>): string | null {
   return parts.length > 0 ? parts.join("\n") : null;
 }
 
-/** Newest first; system actors (guard loop) visually distinct from humans. */
-export function AuditTrail({ audit }: { audit: AuditEntry[] }) {
-  if (audit.length === 0) {
-    return <div className="empty">No audit entries yet. Approvals and guard actions land here.</div>;
-  }
+const DECISIVE = new Set(["breach", "rollback_applied", "manual_rollback", "drift_detected"]);
+
+function Entries({ audit }: { audit: AuditEntry[] }) {
   return (
-    <ul className="audit-list" data-testid="audit-list">
+    <ol className="audit-list" data-testid="audit-list">
       {sortAudit(audit).map((a) => {
         const isSystem = a.actor === "system";
         const text = detailsText(a.details);
         return (
-          <li key={a.id}>
-            <span className={`audit-actor ${isSystem ? "system" : "human"}`}>
-              {isSystem ? "system" : a.actor}
-            </span>
-            <span>
-              <span className="audit-action" title={a.action}>
-                {auditLabel(a.action, a.actor)}
+          <li key={a.id} className={`${isSystem ? "is-system" : "is-human"} ${DECISIVE.has(a.action) ? "is-decisive" : ""}`}>
+            <span className="audit-ts r-num">{fmtTime(a.ts)}</span>
+            <span className="audit-node" aria-hidden />
+            <span className="audit-body">
+              <span className="audit-line">
+                <span className={`audit-actor ${isSystem ? "system" : "human"}`}>
+                  {isSystem ? "Reins guard" : a.actor}
+                </span>
+                <span className="audit-action" title={a.action}>
+                  {auditLabel(a.action, a.actor)}
+                </span>
               </span>
-              <span className="audit-ts num">{fmtTime(a.ts)}</span>
+              {text && <span className="audit-details">{text}</span>}
             </span>
-            {text && <span className="audit-details">{text}</span>}
           </li>
         );
       })}
-    </ul>
+    </ol>
+  );
+}
+
+/**
+ * Newest first, as a timeline: the guard (system) and named humans read
+ * differently. With `rolloutId`, entries from earlier rollouts fold away.
+ */
+export function AuditTrail({ audit, rolloutId }: { audit: AuditEntry[]; rolloutId?: string }) {
+  if (audit.length === 0) {
+    return <div className="empty r-caption">No entries yet. Approvals and guard actions land here.</div>;
+  }
+  if (!rolloutId) return <Entries audit={audit} />;
+  const current = audit.filter((a) => a.rolloutId === rolloutId);
+  const earlier = audit.filter((a) => a.rolloutId !== rolloutId);
+  return (
+    <>
+      <Entries audit={current.length > 0 ? current : audit} />
+      {current.length > 0 && earlier.length > 0 && (
+        <details className="audit-earlier">
+          <summary className="r-nav-link">Earlier rollouts on this flag ({earlier.length} entries)</summary>
+          <Entries audit={earlier} />
+        </details>
+      )}
+    </>
   );
 }

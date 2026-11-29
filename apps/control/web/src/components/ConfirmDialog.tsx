@@ -65,14 +65,14 @@ export function ConfirmDialog({
       <div className="btn-row">
         <button
           type="button"
-          className={copy.danger ? "btn danger" : "btn primary"}
+          className={copy.danger ? "r-btn r-btn--graphite r-btn--plain r-btn--sm act danger" : "r-btn r-btn--coral act"}
           onClick={onConfirm}
           disabled={busy}
           autoFocus
         >
           {busy ? "Working…" : copy.button}
         </button>
-        <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+        <button type="button" className="r-btn r-btn--ghost r-btn--sm act" onClick={onCancel} disabled={busy}>
           Cancel
         </button>
       </div>

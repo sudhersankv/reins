@@ -1,57 +1,71 @@
-import type { Evaluation } from "../api";
+import type { ReactNode } from "react";
+import type { Evaluation, GuardrailRule, GuardrailThresholds } from "../api";
+import { MonoLabel, Panel } from "../design";
 import { fmtTime } from "../lib/format";
+
+const RULE_TEXT: Record<GuardrailRule, (t?: GuardrailThresholds) => string> = {
+  quality: (t) => `Quality rule: candidate must stay within ${t ? t.qualityDrop.toFixed(2) : "0.10"} of control`,
+  error_rate: (t) => `Error rule: at most +${t ? Math.round(t.errorRateIncrease * 100) : 5} pts over control`,
+  latency: (t) => `Latency rule: p95 at most ×${t?.latencyMultiplier ?? 1.5} control`,
+  cost: (t) => `Cost rule: at most ×${t?.costMultiplier ?? 1.3} control per answer`,
+  min_runs: (t) => `Evidence rule: ${t?.minScoredRuns ?? 30} scored answers per side before any verdict`,
+};
 
 /**
  * The guard's verdict, verbatim. Reason lines carry the numbers that caused
- * them ("quality 0.45 vs 0.88, threshold −0.10") and are rendered as-is —
- * they are the explanation judges need to read in 3 seconds. After a rollback
- * the verdict stays on the incident, labelled "at rollback" (evaluatedAt).
+ * them ("quality 0.45 vs 0.88, threshold −0.10") and are rendered as-is.
+ * After a rollback the verdict stays on the incident, labelled with when the
+ * guard recorded it.
  */
 export function VerdictPanel({
   evaluation,
   atRollback = false,
+  thresholds,
+  children,
 }: {
   evaluation: Evaluation | null;
   /** True when the rollout is rolled_back: the verdict is the incident's, not a live one. */
   atRollback?: boolean;
+  thresholds?: GuardrailThresholds;
+  /** Closing note: what Reins did or will do. */
+  children?: ReactNode;
 }) {
   if (!evaluation) {
     return (
-      <div className="verdict insufficient_data" data-testid="verdict-none">
+      <Panel solid className="verdict insufficient_data" data-testid="verdict-none">
+        <MonoLabel>Guard verdict</MonoLabel>
         <div className="verdict-word">No active rollout</div>
-        <p className="muted text-sm" style={{ marginBottom: 0 }}>
-          The guard evaluates the candidate against the control once a rollout is running.
+        <p className="r-caption" style={{ margin: 0 }}>
+          The guard compares candidate and control every 30 s once a rollout is running.
         </p>
-      </div>
+      </Panel>
     );
   }
   const word =
     evaluation.verdict === "insufficient_data"
-      ? "Gathering data"
+      ? "Collecting evidence"
       : evaluation.verdict === "healthy"
         ? "Healthy"
         : "Guardrail breach";
+  const rules = [...new Set(evaluation.reasons.map((r) => r.rule))];
   return (
-    <div className={`verdict ${evaluation.verdict}`} data-testid={`verdict-${evaluation.verdict}`}>
+    <Panel solid className={`verdict ${evaluation.verdict}`} data-testid={`verdict-${evaluation.verdict}`}>
+      <MonoLabel>Guard verdict</MonoLabel>
       <div className="verdict-word">{word}</div>
       {atRollback && (
-        <p
-          className="text-xs"
-          style={{ margin: "var(--space-1) 0 0", color: "var(--muted)" }}
-          data-testid="verdict-at-rollback"
-        >
-          Rolled-back candidate, still evaluated on its recorded runs
+        <p className="r-caption" style={{ margin: 0 }} data-testid="verdict-at-rollback">
+          Rolled-back candidate, evaluated on the runs it served
           {evaluation.evaluatedAt ? (
             <>
               {" "}
-              — as of <span className="num">{fmtTime(evaluation.evaluatedAt)}</span>
+              · as of <span className="r-num">{fmtTime(evaluation.evaluatedAt)}</span>
             </>
           ) : null}
         </p>
       )}
       {evaluation.verdict === "healthy" && (
-        <p className="muted text-sm" style={{ marginBottom: 0 }}>
-          Quality, error rate, p95 latency and cost are all within thresholds.
+        <p className="r-caption" style={{ margin: 0 }}>
+          Quality, error rate, p95 latency and cost are all inside their limits.
         </p>
       )}
       {evaluation.reasons.length > 0 && (
@@ -63,6 +77,16 @@ export function VerdictPanel({
           ))}
         </ul>
       )}
-    </div>
+      {rules.length > 0 && (
+        <ul className="rules">
+          {rules.map((r) => (
+            <li key={r} className="r-caption">
+              {RULE_TEXT[r](thresholds)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {children && <div className="verdict-after">{children}</div>}
+    </Panel>
   );
 }
