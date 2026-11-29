@@ -114,6 +114,8 @@ export function planLangfuse(input: {
   return { tracing, promptStore, notes };
 }
 
+const DESIRED_KEYS = ["support_bot", "live_demo"] as const;
+
 export function createReinsFromEnv(opts: ReinsFromEnvOptions = {}): Reins {
   const offline = opts.offline === true || process.env.REINS_OFFLINE === "1";
   const logger = opts.logger ?? console;
@@ -145,13 +147,16 @@ export function createReinsFromEnv(opts: ReinsFromEnvOptions = {}): Reins {
             gitPrompts({ dir: paths.prompts }),
           )
         : gitPrompts({ dir: paths.prompts }),
-    defaults: {
-      support_bot: {
-        model: SUPPORT_BOT_DEFAULT.model,
-        prompt: SUPPORT_BOT_DEFAULT.prompt,
-        params: { ...SUPPORT_BOT_DEFAULT.params },
-      },
-    },
+    defaults: Object.fromEntries(
+      DESIRED_KEYS.map((key) => [
+        key,
+        {
+          model: SUPPORT_BOT_DEFAULT.model,
+          prompt: SUPPORT_BOT_DEFAULT.prompt,
+          params: { ...SUPPORT_BOT_DEFAULT.params },
+        },
+      ]),
+    ),
     environment: "development",
     logger,
     ...(env.collectorUrl && !offline

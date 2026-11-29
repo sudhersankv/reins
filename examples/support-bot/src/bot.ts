@@ -14,6 +14,8 @@ export interface BotDeps {
   llm: LlmClient;
   judge: Judge;
   faq?: FaqEntry[];
+  /** AI config key (feature `ai_<key>`). Default "support_bot". */
+  configKey?: string;
 }
 
 export interface AnswerInput {
@@ -41,12 +43,13 @@ export interface Bot {
 
 export function createBot(deps: BotDeps): Bot {
   const faqPromise = deps.faq ? Promise.resolve(deps.faq) : loadFaq();
+  const configKey = deps.configKey ?? "support_bot";
 
   return {
     async answer({ question, identity, sessionId }): Promise<AnswerResult> {
       const faq = await faqPromise;
 
-      const cfg = await deps.reins.get("support_bot", {
+      const cfg = await deps.reins.get(configKey, {
         identity,
         ...(sessionId !== undefined ? { sessionId } : {}),
       });

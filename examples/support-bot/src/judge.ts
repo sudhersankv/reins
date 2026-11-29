@@ -76,6 +76,31 @@ export interface JudgeLogger {
   error(message: string): void;
 }
 
+/**
+ * Live judge with the reason preserved (used by the live-examples capture).
+ * Returns null on any failure — same defensive contract as createJudge.
+ */
+export async function judgeLiveDetailed(
+  llm: LlmClient,
+  model: string,
+  input: JudgeInput,
+): Promise<{ score: number; reason: string } | null> {
+  try {
+    const res = await llm.chat({
+      model,
+      temperature: 0,
+      maxTokens: 150,
+      messages: [
+        { role: "system", content: JUDGE_RUBRIC },
+        { role: "user", content: buildJudgePrompt(input) },
+      ],
+    });
+    return parseJudgeResponse(res.text);
+  } catch {
+    return null;
+  }
+}
+
 export interface JudgeOptions {
   /** Explicit live-mode judge model (highest priority). */
   model?: string;

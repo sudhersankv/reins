@@ -30,6 +30,8 @@ const args = parseArgs({
     "summary-interval": { type: "string", default: "10" },
     offline: { type: "boolean", default: false },
     "force-variant": { type: "string" },
+    "config-key": { type: "string", default: "support_bot" },
+    "max-in-flight": { type: "string" },
   },
   strict: true,
 });
@@ -43,6 +45,11 @@ const SLEEP_SCALE = parseNumericArg("sleep-scale", args.values["sleep-scale"] ??
 const SUMMARY_INTERVAL_S = parseNumericArg("summary-interval", args.values["summary-interval"] ?? "10", 2);
 const OFFLINE = args.values.offline || process.env.REINS_OFFLINE === "1";
 const FORCE_VARIANT = parseForceVariant(args.values["force-variant"]);
+const CONFIG_KEY = args.values["config-key"] ?? "support_bot";
+const MAX_IN_FLIGHT_OVERRIDE =
+  args.values["max-in-flight"] !== undefined
+    ? parseNumericArg("max-in-flight", args.values["max-in-flight"], 1)
+    : undefined;
 
 interface Conversation {
   identity: string;
@@ -129,11 +136,11 @@ async function main(): Promise<void> {
     ...(FORCE_VARIANT ? { forceVariant: FORCE_VARIANT } : {}),
   });
   const llm = createLlm({ seed: SEED, degradeRate: DEGRADE, sleepScale: SLEEP_SCALE });
-  const bot = createBot({ reins, llm, judge: createJudge(), faq });
+  const bot = createBot({ reins, llm, judge: createJudge(), faq, configKey: CONFIG_KEY });
 
   console.log(
     `\n${PRODUCT} support-bot simulator — ${conversations.length} conversations, ` +
-      `${targetQuestions} questions at ${RPS}/s, seed ${SEED}, mock degrade rate ${DEGRADE}`,
+      `${targetQuestions} questions at ${RPS}/s on ${CONFIG_KEY}, seed ${SEED}, mock degrade rate ${DEGRADE}`,
   );
   if (FORCE_VARIANT) {
     console.log(
@@ -145,14 +152,14 @@ async function main(): Promise<void> {
         "Drop --offline and set FLAGSMITH_ENV_DEV_SERVER_KEY to evaluate the real flag.\n",
     );
   } else {
-    console.log(`Evaluating flag ai_support_bot on ${env.flagsmithApiUrl || "Flagsmith Cloud"}\n`);
+    console.log(`Evaluating flag ai_${CONFIG_KEY} on ${env.flagsmithApiUrl || "Flagsmith Cloud"}\n`);
   }
 
   const statsByVariant = new Map<string, VariantStats>();
   const startedAt = Date.now();
   const durationMs = MINUTES * 60_000;
   const tickMs = 1000 / RPS;
-  const maxInFlight = Math.max(1, Math.ceil(RPS / 2));
+  const maxInFlight = MAX_IN_FLIGHT_OVERRIDE ?? Math.max(1, Math.ceil(RPS / 2));
 
   let queue = [...conversations];
   const active: Conversation[] = [];
