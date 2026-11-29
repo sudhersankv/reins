@@ -1,0 +1,15 @@
+{
+  "feature": "ai_live_demo",
+  "environment": "Development",
+  "mode": "live",
+  "rolloutId": "546d39bc-8b77-4115-9f3b-912f913d14d1",
+  "startedAt": "2026-11-29T05:21:15.566Z",
+  "firstCandidateRunsAt": "2026-11-29T05:21:21.344Z",
+  "breachAt": "2026-11-29T05:21:21.345Z",
+  "rollbackAppliedAt": "2026-11-29T05:21:21.345Z",
+  "durations": {
+    "startToFirstCandidateRunsS": 5.8,
+    "startToBreachS": 5.8,
+    "startToRollbackS": 5.8
+  }
+}

@@ -22,7 +22,8 @@ export function controlValue(): AIConfigValueV1 {
     variant: "control",
     model: CONTROL_MODEL,
     prompt: "support_bot@1",
-    params: { temperature: 0.2, max_tokens: 500 },
+    // No `temperature`: the live gateway's claude-sonnet-5-5 rejects that parameter.
+    params: { max_tokens: 500 },
   };
 }
 
@@ -32,7 +33,7 @@ export function candidateValue(): AIConfigValueV1 {
     variant: "candidate",
     model: CANDIDATE_MODEL,
     prompt: "support_bot@2",
-    params: { temperature: 0.5, max_tokens: 120 },
+    params: { max_tokens: 120 },
   };
 }
 
@@ -47,7 +48,7 @@ export function conciseValue(): AIConfigValueV1 {
     variant: "concise",
     model: CONTROL_MODEL,
     prompt: "support_bot@3",
-    params: { temperature: 0.2, max_tokens: 180, context_k: 1 },
+    params: { max_tokens: 180, context_k: 1 },
   };
 }
 

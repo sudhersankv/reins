@@ -34,15 +34,25 @@ already self-host.**
 
 ## What it looks like
 
-A cheaper candidate (small model + lean prompt) goes to 5% of traffic. It is 4× cheaper and faster,
-throws zero errors, and is quietly wrong. The guard catches it on quality alone and rolls it back:
+A support bot for a fictional product runs on **Claude Sonnet** with a prompt grounded in its knowledge base. A
+candidate config swaps in **Claude Haiku** with a lean prompt that answers from memory, and goes to 20% of traffic.
+It is **10× cheaper, 1.5× faster and throws zero errors**. It is also wrong: answers are scored by an independent
+judge model (GPT-5.4 mini), and quality falls to about **0.14 against 1.0**. Reins rolls it back on its own:
 
-![Reins console after an automatic rollback](docs/assets/console-rollback.png)
+![Reins console after an automatic rollback with real models](docs/assets/console-rollback-live.png)
 
-Proven live on our self-hosted stack ([transcript](apps/control/docs/e2e-proof.md)): canary started
-→ **automatic rollback 4 min 32 s later** on `quality 0.448 vs 0.881, threshold −0.10`, candidate
-weight back to 0 in Flagsmith, an `unhealthy` Feature Health event with the numbers in Flagsmith's
-own dashboard, and no further candidate traffic for the rest of the 12-minute run.
+What "quietly wrong" looks like, from that run ([more examples](docs/assets/live-examples.md)):
+
+> **Q: How much does the Pro plan cost?**
+> **Control (Sonnet, grounded):** "The Pro plan costs **$24 per seat per month** when billed monthly, or $240 per seat
+> per year…" — judge 1.0
+> **Candidate (Haiku, from memory):** "The Pro plan runs you **around $99 a month**, though pricing can vary depending on
+> your region and any current promos we might be running." — judge 0.0
+
+The rollback sets the candidate back to 0% through Flagsmith's Admin API, posts an `unhealthy` Feature Health event
+with the numbers to Flagsmith's own dashboard, and leaves the incident in the console until a human resolves it.
+Real models through an OpenAI-compatible gateway, simulated users. An earlier run with the deterministic mock LLM
+rolled back 4 min 32 s after a 5% canary on `quality 0.448 vs 0.881` ([transcript](apps/control/docs/e2e-proof.md)).
 
 ![Flagsmith's Feature Health tab after the rollback](docs/assets/flagsmith-unhealthy.png)
 
@@ -56,7 +66,8 @@ The authors' self-hosted stack is running on Fly.io. The console is open read-on
 | Self-hosted Flagsmith | https://reins-flagsmith.fly.dev | shown in the video |
 | Self-hosted Langfuse | https://reins-langfuse.fly.dev | shown in the video |
 
-Open `ai_live_demo` or `ai_hero_demo` to see a real automatic rollback, its breach numbers and the audit trail.
+Open `ai_live_demo` (real models) or `ai_hero_demo` (mock LLM) to see an automatic rollback, its breach numbers and
+the audit trail.
 
 ## How Flagsmith is used
 

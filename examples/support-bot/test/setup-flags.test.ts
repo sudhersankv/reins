@@ -6,21 +6,21 @@ const CONTROL_JSON = JSON.stringify({
   variant: "control",
   model: "acme/cloud-large",
   prompt: "support_bot@1",
-  params: { temperature: 0.2, max_tokens: 500 },
+  params: { max_tokens: 500 },
 });
 const CANDIDATE_JSON = JSON.stringify({
   reins: 1,
   variant: "candidate",
   model: "acme/cloud-small",
   prompt: "support_bot@2",
-  params: { temperature: 0.5, max_tokens: 120 },
+  params: { max_tokens: 120 },
 });
 const CONCISE_JSON = JSON.stringify({
   reins: 1,
   variant: "concise",
   model: "acme/cloud-large",
   prompt: "support_bot@3",
-  params: { temperature: 0.2, max_tokens: 180, context_k: 1 },
+  params: { max_tokens: 180, context_k: 1 },
 });
 
 const DESIRED = [

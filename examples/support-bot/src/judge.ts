@@ -125,7 +125,9 @@ export function createJudge(opts: JudgeOptions = {}): Judge {
   let configErrorLogged = false;
 
   return async (input) => {
-    const model = input.model ?? opts.model ?? process.env.JUDGE_MODEL;
+    // Explicit judge model first (a DIFFERENT vendor than the answering model, so the
+    // judge never grades itself); the AI config's model is only a last-resort fallback.
+    const model = opts.model ?? process.env.JUDGE_MODEL ?? input.model;
     if (!model) {
       if (!configErrorLogged) {
         configErrorLogged = true;

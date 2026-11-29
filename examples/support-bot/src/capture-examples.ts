@@ -53,7 +53,7 @@ async function main(): Promise<void> {
     ] as const) {
       const prompt = await prompts.get(ref);
       const rendered = renderPrompt(prompt.text, { product: PRODUCT, context, question });
-      const res = await llm.chat({ model, messages: [{ role: "user", content: rendered }], temperature: arm === "control" ? 0.2 : 0.5, maxTokens: arm === "control" ? 500 : 120 });
+      const res = await llm.chat({ model, messages: [{ role: "user", content: rendered }], maxTokens: arm === "control" ? 500 : 120 });
       answers[arm] = res.text.trim();
     }
 

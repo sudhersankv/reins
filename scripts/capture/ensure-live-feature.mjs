@@ -21,14 +21,16 @@ export const LIVE_CONTROL = {
   variant: "control",
   model: "claude-sonnet-5-5",
   prompt: "support_bot@1",
-  params: { temperature: 0.2, max_tokens: 500 },
+  // No `temperature`: the gateway's claude-sonnet-5-5 rejects that parameter (HTTP 400).
+  params: { max_tokens: 500 },
 };
 export const LIVE_CANDIDATE = {
   reins: 1,
   variant: "candidate",
   model: "claude-haiku-4-5",
   prompt: "support_bot@2",
-  params: { temperature: 0.5, max_tokens: 120 },
+  // (gemini-3-1-flash-lite rejected: reasoning-only, empty completions at this budget.)
+  params: { max_tokens: 120 },
 };
 
 const controlJson = JSON.stringify(LIVE_CONTROL);
