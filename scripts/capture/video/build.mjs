@@ -38,7 +38,8 @@ const SCENES = [
   { id: "s7a", dur: 2.0 }, // freeze on the red verdict (webm t=8)
   { id: "s7b", dur: 8.0 }, // incident view screenshot (ROLLED_BACK, audit)
   { id: "s7c", dur: 14.0 }, // Flagsmith Health tab (live)
-  { id: "s8", dur: 22.0 },
+  { id: "s8a", dur: 11.0 }, // experiment numbers card
+  { id: "s8b", dur: 11.0 }, // Flagsmith's own results page, slow pan
   { id: "s9", dur: 14.0 },
   { id: "s10", dur: 14.0 },
   { id: "s11", dur: 10.0 },
@@ -217,28 +218,31 @@ const slides = {
 
   "slide-08": `
     <div class="brand">Reins <span>experiment mode</span></div>
-    <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 90px;gap:18px;">
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 90px;gap:16px;">
       <div style="display:flex;align-items:center;gap:16px;">
         <div style="font-size:32px;font-weight:600;">Decided by Flagsmith Experimentation</div>
-        <span class="mono" style="border:1px solid ${C.amber};color:${C.amber};border-radius:999px;padding:4px 12px;font-size:15px;">MOCK-LLM REHEARSAL</span>
+        <span class="mono" style="border:1px solid ${C.border};color:${C.muted};border-radius:999px;padding:4px 12px;font-size:14px;">real models · simulated users</span>
       </div>
-      <div style="color:${C.muted};font-size:19px;">ai_support_bot · concise prompt vs control · quality events from the Reins SDK, Bayesian engine picks the winner</div>
+      <div style="color:${C.muted};font-size:19px;">ai_support_bot · concise prompt vs control · 300 users enrolled · quality events from the Reins SDK</div>
       <table class="mono" style="border-collapse:collapse;font-size:20px;background:${C.surface};border:1px solid ${C.border};border-radius:8px;overflow:hidden;">
         <tr style="color:${C.faint};font-size:15px;text-transform:uppercase;letter-spacing:.08em;">
-          <td style="padding:12px 26px;">arm</td><td style="padding:12px 26px;text-align:right;">exposures</td>
-          <td style="padding:12px 26px;text-align:right;">mean quality</td><td style="padding:12px 26px;text-align:right;">mean cost</td>
-          <td style="padding:12px 26px;text-align:right;">p95</td>
+          <td style="padding:11px 26px;">arm</td><td style="padding:11px 26px;text-align:right;">exposures</td>
+          <td style="padding:11px 26px;text-align:right;">mean quality</td><td style="padding:11px 26px;text-align:right;">mean cost</td>
+          <td style="padding:11px 26px;text-align:right;">p95</td>
         </tr>
-        <tr><td style="padding:12px 26px;">control</td><td style="padding:12px 26px;text-align:right;">154</td>
-          <td style="padding:12px 26px;text-align:right;">1.000</td><td style="padding:12px 26px;text-align:right;">$0.001014</td>
-          <td style="padding:12px 26px;text-align:right;">283 ms</td></tr>
-        <tr style="color:${C.cyan};"><td style="padding:12px 26px;">concise</td><td style="padding:12px 26px;text-align:right;">146</td>
-          <td style="padding:12px 26px;text-align:right;">0.990</td><td style="padding:12px 26px;text-align:right;">$0.000679</td>
-          <td style="padding:12px 26px;text-align:right;">233 ms</td></tr>
+        <tr><td style="padding:11px 26px;">control</td><td style="padding:11px 26px;text-align:right;">155</td>
+          <td style="padding:11px 26px;text-align:right;">1.000</td><td style="padding:11px 26px;text-align:right;">$0.003043</td>
+          <td style="padding:11px 26px;text-align:right;">2 573 ms</td></tr>
+        <tr style="color:${C.cyan};"><td style="padding:11px 26px;">concise</td><td style="padding:11px 26px;text-align:right;">146</td>
+          <td style="padding:11px 26px;text-align:right;">0.999</td><td style="padding:11px 26px;text-align:right;">$0.001828</td>
+          <td style="padding:11px 26px;text-align:right;">2 196 ms</td></tr>
       </table>
-      <div style="color:${C.muted};font-size:17px;">cost −33%, quality −0.01 — guardrails never fired. Shipping the winner is one approved click.</div>
+      <div style="display:flex;align-items:center;gap:12px;font-size:19px;">
+        <span style="color:${C.green};font-size:22px;">✓</span>
+        <span>Flagsmith: lift <span class="mono">−0.1%</span>, chance-to-be-best <span class="mono">12%</span> — quality indistinguishable, cost <b class="mono" style="color:${C.green}">−40%</b>. “Consider rolling out concise.”</span>
+      </div>
     </div>
-    <div class="caption"><div>Wins are decided by Flagsmith, not by vibes.</div></div>`,
+    <div class="caption"><div>Same quality, −40% cost — Flagsmith's Bayesian engine makes the call.</div></div>`,
 
   "slide-09": `
     <div class="brand">Reins <span>self-hosting</span></div>
@@ -326,6 +330,7 @@ const captions = {
   "cap-s7a": captionHtml(`<span style="color:${C.red}">GUARDRAIL BREACH</span> — quality <span class="mono">≈0.14 vs 1.0</span>, threshold −0.10`),
   "cap-s7b": captionHtml(`Automatic rollback: candidate → <span class="mono">0%</span>. No human had to be awake.`),
   "cap-s7c": captionHtml(`Reported to Flagsmith Feature Health — <span class="mono">guardrail: quality 0.139 vs 1</span>`),
+  "cap-s8b": captionHtml(`Flagsmith's own results — <span class="mono">300 enrolled · lift −0.1% · "Consider rolling out concise"</span>`),
 };
 const cornerHtml = `<!doctype html><html><head><style>${baseCss}
   body { background: transparent; }</style></head><body>
@@ -433,10 +438,10 @@ function build() {
   push("s2", (out) => segSlide(s("slide-02"), SCENES[1].dur, out));
   push("s3", (out) => segSlide(s("slide-03"), SCENES[2].dur, out));
   push("s4", (out) =>
-    segKenBurns(s("feature-panel-src"), SCENES[3].dur, out, {
+    segKenBurns(path.join(ASSETS, "flagsmith-flag-live.png"), SCENES[3].dur, out, {
       zoomTo: 1.12,
-      cx: 820,
-      cy: 300,
+      cx: 880,
+      cy: 350,
       caption: s("cap-s4"),
     }),
   );
@@ -463,10 +468,18 @@ function build() {
       caption: s("cap-s7c"),
     }),
   );
-  push("s8", (out) => segSlide(s("slide-08"), SCENES[9].dur, out));
-  push("s9", (out) => segSlide(s("slide-09"), SCENES[10].dur, out));
-  push("s10", (out) => segSlide(s("slide-10"), SCENES[11].dur, out));
-  push("s11", (out) => segSlide(s("slide-11"), SCENES[12].dur, out));
+  push("s8a", (out) => segSlide(s("slide-08"), SCENES[9].dur, out));
+  push("s8b", (out) =>
+    segKenBurns(path.join(ASSETS, "flagsmith-experiment.png"), SCENES[10].dur, out, {
+      zoomTo: 1.15,
+      cx: 700,
+      cy: 300,
+      caption: s("cap-s8b"),
+    }),
+  );
+  push("s9", (out) => segSlide(s("slide-09"), SCENES[11].dur, out));
+  push("s10", (out) => segSlide(s("slide-10"), SCENES[12].dur, out));
+  push("s11", (out) => segSlide(s("slide-11"), SCENES[13].dur, out));
 
   // concat + silent audio
   const list = D("seg/concat.txt");

@@ -17,7 +17,7 @@ const FLAGSMITH_BASE = "https://reins-flagsmith.fly.dev";
  */
 export async function captureFlagsmithUnhealthy(
   env,
-  { feature, outName = "flagsmith-unhealthy.png" } = {},
+  { feature, outName = "flagsmith-unhealthy.png", tab = "health" } = {},
 ) {
   const FEATURE = feature ?? env.FEATURE ?? "ai_hero_demo";
   requireEnv(env, [
@@ -47,12 +47,35 @@ export async function captureFlagsmithUnhealthy(
       log("login form not shown — assuming an existing session");
     }
     const url = `${FLAGSMITH_BASE}/project/${env.FLAGSMITH_PROJECT_ID}/environment/${env.FLAGSMITH_ENV_DEV_CLIENT_KEY}/features`;
+    if (tab === "value") {
+      // Route-driven panel: resolve the feature id via the Admin API and open it directly.
+      requireEnv(env, ["FLAGSMITH_ADMIN_API_KEY", "FLAGSMITH_API_URL"]);
+      const apiUrl = env.FLAGSMITH_API_URL.replace(/\/?$/, "/");
+      const res = await fetch(
+        `${apiUrl}projects/${env.FLAGSMITH_PROJECT_ID}/features/?search=${FEATURE}`,
+        { headers: { authorization: `Api-Key ${env.FLAGSMITH_ADMIN_API_KEY}` } },
+      );
+      const data = await res.json();
+      const feat = (data.results ?? data).find((f) => f.name === FEATURE);
+      if (!feat) throw new Error(`feature ${FEATURE} not found via Admin API`);
+      await page.goto(`${url}?feature=${feat.id}&tab=value`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("text=Control Value", { timeout: 30_000 });
+      await page.waitForSelector("text=Variation Value", { timeout: 30_000 });
+      await page.waitForSelector("text=Environment Weight", { timeout: 30_000 });
+      // Let the slide-in transition finish before shooting (animation, not data).
+      await page.waitForTimeout(1500);
+      const out = path.join(ASSETS_DIR, outName);
+      await page.screenshot({ path: out });
+      log(`saved ${out}`);
+      return;
+    }
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(`text=${FEATURE}`, { timeout: 45_000 });
 
-    // Feature Health surfaces on the feature's Health tab (not as a list chip):
-    // "Unhealthy Events" with the guardrail reason the webhook posted.
-    await page.locator("span", { hasText: new RegExp(`^${FEATURE}$`) }).first().click();
+    const nameSpan = page.locator("span", { hasText: new RegExp(`^${FEATURE}$`) }).first();
+    await nameSpan.scrollIntoViewIfNeeded();
+    await nameSpan.click();
+    // Feature Health surfaces on the feature's Health tab (not as a list chip).
     await page.waitForSelector("text=/^Health$/", { timeout: 15_000 });
     await page.locator("button, a, div", { hasText: /^Health$/ }).first().click();
     await page.waitForSelector("text=Unhealthy Events", { timeout: 20_000 });
@@ -67,9 +90,10 @@ export async function captureFlagsmithUnhealthy(
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   const env = loadEnv();
-  const [feature, outName] = process.argv.slice(2);
+  const [feature, outName, tab] = process.argv.slice(2);
   await captureFlagsmithUnhealthy(env, {
     ...(feature ? { feature } : {}),
     ...(outName ? { outName } : {}),
+    ...(tab ? { tab } : {}),
   });
 }
