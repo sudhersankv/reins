@@ -160,7 +160,7 @@ edit on its own.
 | Langfuse integration | [`packages/sdk`](packages/sdk/README.md#langfuse) | Prompts loaded by version from Langfuse; every run traced with its variant, tokens, cost and score. Flagsmith has no Langfuse integration today. |
 | One-command self-host | [`scripts/deploy-fly.mjs`](scripts/deploy-fly.mjs) | The whole stack on your Fly account. |
 | Showcase | [`examples/support-bot`](examples/support-bot) | Support bot, traffic simulator, LLM judge, mock mode. |
-| Agent Skill (Track 04) | [`skills/migrate-ai-config-to-flagsmith`](skills/migrate-ai-config-to-flagsmith) | Moves hard-coded prompts, model ids and params out of a codebase into Flagsmith with the official CLI, dev first, parity-checked, human-approved. Measured on a real game codebase: with the skill 3/3 runs succeed (median 11.8k completion tokens); without it 0/2. |
+| Agent Skill (Track 04) | [`skills/migrate-ai-config-to-flagsmith`](skills/migrate-ai-config-to-flagsmith) | Moves hard-coded prompts, model ids and params out of a codebase into Flagsmith with the official CLI, dev first, parity-checked, human-approved. Measured on a real game codebase: with the skill 3/3 runs succeed (median 11.8k completion tokens); without it 0/2. The resulting migration: [knock-knock#1](https://github.com/sudhersankv/knock-knock/pull/1). |
 
 ## Langfuse integration
 

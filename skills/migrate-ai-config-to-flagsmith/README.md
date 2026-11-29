@@ -72,9 +72,12 @@ node --test "test/*.test.mjs"
 
 ## Demo transcript
 
-<!-- TODO(demo): paste the transcript of a full run against the live self-hosted
-Flagsmith instance (inventory → plan approval → dev create → rewrite → parity →
-PR). Recorded as part of the hackathon demo video. -->
+A full run on a real codebase, the Three.js game knock-knock (LLM wrapper functions, model aliases resolved through
+env defaults, prompts composed from template arrays), against a live self-hosted Flagsmith:
+
+- Run summary (plan table, CLI commands, parity receipt, diff stat): [examples/knock-knock-run.md](examples/knock-knock-run.md)
+- The resulting pull request: [sudhersankv/knock-knock#1](https://github.com/sudhersankv/knock-knock/pull/1)
+  (3 call sites, 9 files, `PARITY PASS 3/3`, `tsc --noEmit` clean, Production untouched)
 
 ## Token count
 
