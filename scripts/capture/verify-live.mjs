@@ -14,6 +14,8 @@ await page.screenshot({ path: `${OUT}/live-landing-1280.png` });
 
 await page.goto(`${BASE}/#/console?demo=1`, { waitUntil: "networkidle" });
 await page.getByText("ai_live_demo").first().waitFor({ timeout: 20_000 });
+// Rolled-back rows fetch their breach numbers after the list renders.
+await page.getByText(/answer quality 0\.\d+ vs/).first().waitFor({ timeout: 20_000 }).catch(() => {});
 await page.screenshot({ path: `${OUT}/live-console-list-1280.png` });
 
 await page.goto(`${BASE}/#/console/ai_live_demo`, { waitUntil: "networkidle" });

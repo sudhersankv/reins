@@ -275,8 +275,13 @@ export function headline(data: ConfigDetailResponse, reading: Reading, driftDiff
 }
 
 /** One-line state for the configs list. `reason` comes from a lazily-fetched detail. */
-export function listSentence(c: ConfigSummary, reason?: Reason | null): { text: string; tone: Headline["tone"] } {
+export function listSentence(
+  c: ConfigSummary,
+  reason?: Reason | null,
+  quality?: { candidate: number; control: number } | null,
+): { text: string; tone: Headline["tone"] } {
   const r = c.rollout;
+  const q = quality ? `: quality ${fmtScore(quality.candidate)} vs ${fmtScore(quality.control)} so far` : "";
   if (!r) {
     const others = c.variants.filter((v) => v.key !== "control").length;
     return {
@@ -299,13 +304,13 @@ export function listSentence(c: ConfigSummary, reason?: Reason | null): { text: 
     case "draft":
       return { text: `Draft rollout, waiting for a human to start it`, tone: "neutral" };
     case "paused":
-      return { text: `Paused at ${r.currentWeight}%`, tone: "warn" };
+      return { text: `Paused at ${r.currentWeight}%${q}`, tone: "warn" };
     case "canary":
-      return { text: `Canary at ${r.currentWeight}%, guard watching`, tone: "good" };
+      return { text: q ? `Canary at ${r.currentWeight}%${q}` : `Canary at ${r.currentWeight}%, guard watching`, tone: "good" };
     case "ramp":
-      return { text: `Ramping, at ${r.currentWeight}%`, tone: "good" };
+      return { text: `Ramping, at ${r.currentWeight}%${q}`, tone: "good" };
     case "full":
-      return { text: `Candidate at 100%, waiting to finalize`, tone: "good" };
+      return { text: q ? `Candidate at 100%${q}` : `Candidate at 100%, waiting to finalize`, tone: "good" };
     case "done":
       return { text: "Rollout closed", tone: "neutral" };
   }

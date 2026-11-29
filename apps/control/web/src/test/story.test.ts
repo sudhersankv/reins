@@ -40,4 +40,13 @@ describe("story — the plain-language headline", () => {
     expect(listSentence(live, reason).text).toBe("Rolled back at 20%: answer quality 0.14 vs 1.00");
     expect(listSentence(live).text).toBe("Rolled back at 20%. Incident open.");
   });
+
+  it("list sentence for a running canary quotes quality so far", async () => {
+    const api = createMockApi();
+    const list = await api.listConfigs("Development");
+    const guard = list.configs.find((c) => c.name === "ai_guard_demo")!;
+    expect(listSentence(guard, null, { candidate: 0.88, control: 0.91 }).text).toBe(
+      "Canary at 5%: quality 0.88 vs 0.91 so far",
+    );
+  });
 });

@@ -6,17 +6,24 @@ import { MonoLabel, Panel, Pill } from "../design";
 import { fmtAgo, groupConfigs, isMigrated, listSentence, readingFor } from "../lib/story";
 import { useSession } from "../session";
 
+const ACTIVE_REFRESH_MS = 30_000;
+
+interface RowExtra {
+  reason: Reason | null;
+  quality: { candidate: number; control: number } | null;
+}
+
 function modelOf(c: ConfigSummary, key: string | undefined): string | null {
   const v = c.variants.find((x) => x.key === key);
   return v && v.value.ok ? v.value.value.model.replace(/^.*\//, "") : null;
 }
 
-function Row({ config, reason }: { config: ConfigSummary; reason: Reason | null | undefined }) {
+function Row({ config, extra }: { config: ConfigSummary; extra: RowExtra | undefined }) {
   const control = config.variants.find((v) => v.key === "control");
   const candKey = config.rollout?.candidateKey ?? config.variants.find((v) => v.key !== "control")?.key;
   const candidate = config.variants.find((v) => v.key === candKey);
   const candWeight = config.variants.filter((v) => v.key !== "control").reduce((s, v) => s + v.weight, 0);
-  const s = listSentence(config, reason);
+  const s = listSentence(config, extra?.reason, extra?.quality);
   const ctrlModel = modelOf(config, "control");
   const candModel = candidate ? modelOf(config, candidate.key) : null;
   const last = config.rollout?.updatedAt;
@@ -60,7 +67,7 @@ function Row({ config, reason }: { config: ConfigSummary; reason: Reason | null 
   );
 }
 
-function Group({ title, note, configs, reasons }: { title: string; note: string; configs: ConfigSummary[]; reasons: Record<string, Reason | null> }) {
+function Group({ title, note, configs, extras }: { title: string; note: string; configs: ConfigSummary[]; extras: Record<string, RowExtra> }) {
   if (configs.length === 0) return null;
   return (
     <section className="config-group">
@@ -80,7 +87,7 @@ function Group({ title, note, configs, reasons }: { title: string; note: string;
         </div>
         <ul className="config-rows">
           {configs.map((c) => (
-            <Row key={c.id} config={c} reason={reasons[c.name]} />
+            <Row key={c.id} config={c} extra={extras[c.name]} />
           ))}
         </ul>
       </Panel>
@@ -92,8 +99,8 @@ export function ConfigList({ env }: { env: string }) {
   const { session } = useSession();
   const [configs, setConfigs] = useState<ConfigSummary[] | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
-  const [reasons, setReasons] = useState<Record<string, Reason | null>>({});
-  const fetched = useRef(new Set<string>());
+  const [extras, setExtras] = useState<Record<string, RowExtra>>({});
+  const fetched = useRef(new Map<string, number>());
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -119,23 +126,33 @@ export function ConfigList({ env }: { env: string }) {
     return () => clearInterval(id);
   }, [load]);
 
-  // Rolled-back rows: fetch the detail once per rollout to quote the guard's reason.
+  // Rows with a rollout: fetch the detail to quote numbers. Rolled back → once per
+  // rollout (the breach snapshot never changes); running → at most every 30 s.
+  // Failures are forgotten so the next poll retries (e.g. right after a token swap).
   useEffect(() => {
     if (!session || !configs) return;
+    const now = Date.now();
     for (const c of configs) {
       const r = c.rollout;
-      if (!r || r.state !== "rolled_back") continue;
-      const key = `${env}:${r.id}`;
-      if (fetched.current.has(key)) continue;
-      fetched.current.add(key);
+      if (!r || r.state === "draft" || r.state === "done") continue;
+      const settled = r.state === "rolled_back";
+      const key = `${session.creds.token.slice(-6)}:${env}:${r.id}:${r.state}`;
+      const last = fetched.current.get(key);
+      if (last !== undefined && (settled || now - last < ACTIVE_REFRESH_MS)) continue;
+      fetched.current.set(key, now);
       session.api
         .getConfig(c.name, env, 60)
         .then((d) => {
-          const reason = readingFor(d).evaluation?.reasons.find((x) => x.rule !== "min_runs") ?? null;
-          setReasons((prev) => ({ ...prev, [c.name]: reason }));
+          const reading = readingFor(d);
+          const reason = reading.evaluation?.reasons.find((x) => x.rule !== "min_runs") ?? null;
+          const quality =
+            reading.control?.meanScore != null && reading.candidate?.meanScore != null
+              ? { candidate: reading.candidate.meanScore, control: reading.control.meanScore }
+              : null;
+          setExtras((prev) => ({ ...prev, [c.name]: { reason, quality } }));
         })
         .catch(() => {
-          /* the row falls back to the generic sentence */
+          fetched.current.delete(key);
         });
     }
   }, [session, configs, env]);
@@ -167,14 +184,14 @@ export function ConfigList({ env }: { env: string }) {
         </Panel>
       ) : (
         <>
-          <Group title="Demo" note="The live story: a cheaper model that got rolled back." configs={groups.demo} reasons={reasons} />
-          <Group title="Everything else" note="Experiment configs and agents migrated by the Agent Skill." configs={groups.other} reasons={reasons} />
+          <Group title="Demo" note="The live story: a cheaper model that got rolled back." configs={groups.demo} extras={extras} />
+          <Group title="Everything else" note="Experiment configs and agents migrated by the Agent Skill." configs={groups.other} extras={extras} />
           {groups.test.length > 0 && (
             <details className="test-group">
               <summary className="r-tile-title">
                 Test flags (from development) <span className="r-caption">{groups.test.length} flags</span>
               </summary>
-              <Group title="" note="" configs={groups.test} reasons={reasons} />
+              <Group title="" note="" configs={groups.test} extras={extras} />
             </details>
           )}
         </>
