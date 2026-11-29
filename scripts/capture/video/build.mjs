@@ -26,28 +26,28 @@ mkdirSync(D("fonts"), { recursive: true });
 mkdirSync(D("seg"), { recursive: true });
 
 // ---- timings (seconds) -----------------------------------------------------
+// Live run (ai_live_demo): 24.6 s of footage, breach ~6 s in — no sped-up middle;
+// the pause comes from the answer-pair insert (S6) and the stills (S7).
 const SCENES = [
-  { id: "s1", dur: 10.0 },
-  { id: "s2", dur: 14.0 },
-  { id: "s3", dur: 16.0 },
-  { id: "s4", dur: 14.0 },
-  { id: "s5", dur: 16.0 },
-  { id: "s6", dur: 29.65 }, // 165.42s of webm at ×6 (27.57) + 2.08 realtime
-  { id: "s7a", dur: 2.0 }, // freeze on the red verdict
-  { id: "s7b", dur: 4.0 }, // "Automatic rollback applied" appears
-  { id: "s7c", dur: 16.0 }, // Flagsmith Health tab
-  { id: "s8", dur: 17.0 },
-  { id: "s9", dur: 13.0 },
-  { id: "s10", dur: 13.0 },
+  { id: "s1", dur: 12.0 },
+  { id: "s2", dur: 18.0 },
+  { id: "s3", dur: 18.0 },
+  { id: "s4", dur: 18.0 },
+  { id: "s5", dur: 10.0 }, // webm 0.5 → 10.5 realtime: load → canary 20% → red verdict
+  { id: "s6", dur: 6.0 }, // answer-pair card (the persuasive insert)
+  { id: "s7a", dur: 2.0 }, // freeze on the red verdict (webm t=8)
+  { id: "s7b", dur: 8.0 }, // incident view screenshot (ROLLED_BACK, audit)
+  { id: "s7c", dur: 14.0 }, // Flagsmith Health tab (live)
+  { id: "s8", dur: 22.0 },
+  { id: "s9", dur: 14.0 },
+  { id: "s10", dur: 14.0 },
   { id: "s11", dur: 10.0 },
 ];
 const WEBM = {
-  start0: 0.5, // scene 5 begins
-  speedFrom: 16.5, // scene 6 begins (×6)
-  speedTo: 181.92, // ×6 ends here…
-  realtimeTo: 184.0, // …then realtime until the red verdict frame
-  rollbackFrom: 186.0, // audit gains "Automatic rollback applied"
-  rollbackTo: 190.0,
+  file: "hero-live.webm",
+  start0: 0.5, // scene 5 begins (page loading)
+  s5Dur: 10.0, // realtime through the red verdict (~t=8)
+  freezeAt: 8.0, // the red GUARDRAIL BREACH frame
 };
 
 // ---- assets ----------------------------------------------------------------
@@ -100,7 +100,7 @@ const slides = {
     <div class="brand">Reins <span>console</span></div>
     <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 90px;gap:26px;">
       <div style="font-size:52px;font-weight:600;line-height:1.15;max-width:1000px;">
-        This AI support bot just got <span style="color:${C.cyan}">4&times; cheaper</span>.
+        This AI support bot just got <span style="color:${C.cyan}">10&times; cheaper</span>.
       </div>
       <div style="font-size:34px;color:${C.red};font-weight:600;">It also started giving wrong answers.</div>
       <div style="display:flex;gap:14px;align-items:center;">
@@ -108,8 +108,8 @@ const slides = {
         <span style="color:${C.muted};font-size:22px;">Not a single error was thrown.</span>
       </div>
     </div>
-    <div class="mono" style="position:absolute;right:40px;bottom:110px;color:${C.faint};font-size:15px;">simulated traffic · mock LLM</div>
-    <div class="caption"><div>4&times; cheaper. Wrong answers. <span class="mono" style="color:${C.green}">Zero errors</span>.</div></div>`,
+    <div class="mono" style="position:absolute;right:40px;bottom:110px;color:${C.faint};font-size:15px;">real models · simulated users</div>
+    <div class="caption"><div>10&times; cheaper. Wrong answers. <span class="mono" style="color:${C.green}">Zero errors</span>.</div></div>`,
 
   "slide-02": `
     <div class="brand">Reins <span>the problem</span></div>
@@ -190,6 +190,30 @@ const slides = {
       <text x="40" y="425" fill="${C.faint}" font-size="14" font-family="Plex Mono">optional: Langfuse (self-hosted) — prompt versions + traces tagged with the variant</text>
     </svg>
     <div class="caption"><div>Guardrails on quality, cost and latency. Rollback is automatic.</div></div>`,
+
+  "slide-06": `
+    <div class="brand">Reins <span>the evidence</span></div>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 70px;gap:16px;">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div style="font-size:30px;font-weight:600;">Why the guard fired — one real answer pair</div>
+        <span class="mono" style="border:1px solid ${C.border};color:${C.muted};border-radius:999px;padding:4px 12px;font-size:14px;">judge: gpt-5-4-mini · key-fact rubric</span>
+      </div>
+      <div style="color:${C.muted};font-size:20px;">“How much does the Pro plan cost?”</div>
+      <div style="display:flex;gap:20px;">
+        <div style="flex:1;background:${C.surface};border:1px solid ${C.green};border-radius:8px;padding:20px 22px;">
+          <div class="mono" style="font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:${C.faint};margin-bottom:10px;">control · claude-sonnet-5-5 · grounded</div>
+          <div style="font-size:19px;line-height:1.5;">The Pro plan costs <b class="mono">$24 per seat per month</b>, or <b class="mono">$240 per seat per year</b>. Every paid seat includes unlimited projects.</div>
+          <div class="mono" style="margin-top:14px;color:${C.green};font-size:16px;font-weight:600;">judge 1 · key-fact coverage 1.00</div>
+        </div>
+        <div style="flex:1;background:${C.surface};border:1px solid ${C.red};border-radius:8px;padding:20px 22px;">
+          <div class="mono" style="font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:${C.faint};margin-bottom:10px;">candidate · claude-haiku-4-5 · “from memory”</div>
+          <div style="font-size:19px;line-height:1.5;">The Pro plan runs you <b class="mono" style="color:${C.red}">around $99 a month</b>, though pricing can vary by region and promos.</div>
+          <div class="mono" style="margin-top:14px;color:${C.red};font-size:16px;font-weight:600;">judge 0 · key-fact coverage 0.00</div>
+        </div>
+      </div>
+    </div>
+    <div class="mono" style="position:absolute;right:40px;bottom:110px;color:${C.faint};font-size:15px;">real models · simulated users</div>
+    <div class="caption"><div>Same question, real models — the candidate confabulates.</div></div>`,
 
   "slide-08": `
     <div class="brand">Reins <span>experiment mode</span></div>
@@ -298,17 +322,16 @@ function captionHtml(text) {
 }
 const captions = {
   "cap-s4": captionHtml(`Each variant: model, prompt version, params. Prompt text lives in git.`),
-  "cap-s5": captionHtml(`A named human starts the rollout — 5% of traffic first.`),
-  "cap-s6": captionHtml(`Cheaper (×0.25), faster (×0.61), zero errors — and quality is quietly falling.`),
-  "cap-s7a": captionHtml(`<span style="color:${C.red}">GUARDRAIL BREACH</span> — quality <span class="mono">0.453 vs 0.9</span>, threshold −0.10`),
+  "cap-s5": captionHtml(`A named human starts the rollout — <span class="mono">20%</span> of traffic.`),
+  "cap-s7a": captionHtml(`<span style="color:${C.red}">GUARDRAIL BREACH</span> — quality <span class="mono">≈0.14 vs 1.0</span>, threshold −0.10`),
   "cap-s7b": captionHtml(`Automatic rollback: candidate → <span class="mono">0%</span>. No human had to be awake.`),
-  "cap-s7c": captionHtml(`Reported to Flagsmith Feature Health — <span class="mono">guardrail: quality 0.453 vs 0.9</span>`),
+  "cap-s7c": captionHtml(`Reported to Flagsmith Feature Health — <span class="mono">guardrail: quality 0.139 vs 1</span>`),
 };
 const cornerHtml = `<!doctype html><html><head><style>${baseCss}
   body { background: transparent; }</style></head><body>
   <div class="mono" style="position:absolute;top:60px;right:14px;background:rgba(16,19,25,.75);
     border:1px solid ${C.border};border-radius:5px;padding:4px 10px;color:${C.faint};font-size:13px;">
-    simulated traffic · mock LLM</div></body></html>`;
+    real models · simulated users</div></body></html>`;
 
 // ---- render HTML → PNG -------------------------------------------------------
 async function renderPngs() {
@@ -377,7 +400,7 @@ function segWebm(from, dur, out, { setptsDiv, caption, corner }) {
     cur = `v${idx}`;
     idx += 1;
   }
-  const inputs = ["-ss", String(from), "-t", String(dur), "-i", path.join(ASSETS, "hero-raw.webm")];
+  const inputs = ["-ss", String(from), "-t", String(dur), "-i", path.join(ASSETS, WEBM.file)];
   for (const ov of [caption, corner].filter(Boolean)) inputs.push("-i", ov);
   FF([...inputs, "-filter_complex", filters.join(";"), "-map", `[${cur}]`, ...ENC, out]);
 }
@@ -418,37 +441,25 @@ function build() {
     }),
   );
   push("s5", (out) =>
-    segWebm(WEBM.start0, SCENES[4].dur, out, { caption: s("cap-s5"), corner: s("corner-mock") }),
+    segWebm(WEBM.start0, WEBM.s5Dur, out, { caption: s("cap-s5"), corner: s("corner-mock") }),
   );
-  // s6: ×6 middle + realtime approach to the breach
-  const spedDur = (WEBM.speedTo - WEBM.speedFrom) / 6;
-  push("s6a", (out) =>
-    segWebm(WEBM.speedFrom, WEBM.speedTo - WEBM.speedFrom, out, {
-      setptsDiv: 6,
-      caption: s("cap-s6"),
-      corner: s("corner-mock"),
-    }),
-  );
-  push("s6b", (out) =>
-    segWebm(WEBM.speedTo, WEBM.realtimeTo - WEBM.speedTo, out, {
-      caption: s("cap-s6"),
-      corner: s("corner-mock"),
-    }),
-  );
+  push("s6", (out) => segSlide(s("slide-06"), SCENES[5].dur, out));
   push("s7a", (out) =>
     segFreeze(s("freeze-src"), SCENES[6].dur, out, { cx: 985, cy: 235, caption: s("cap-s7a"), corner: s("corner-mock") }),
   );
   push("s7b", (out) =>
-    segWebm(WEBM.rollbackFrom, WEBM.rollbackTo - WEBM.rollbackFrom, out, {
+    segKenBurns(path.join(ASSETS, "console-rollback-live.png"), SCENES[7].dur, out, {
+      zoomTo: 1.15,
+      cx: 985,
+      cy: 400,
       caption: s("cap-s7b"),
-      corner: s("corner-mock"),
     }),
   );
   push("s7c", (out) =>
-    segKenBurns(path.join(ASSETS, "flagsmith-unhealthy.png"), SCENES[8].dur, out, {
-      zoomTo: 1.22,
-      cx: 850,
-      cy: 250,
+    segKenBurns(path.join(ASSETS, "flagsmith-unhealthy-live.png"), SCENES[8].dur, out, {
+      zoomTo: 1.2,
+      cx: 880,
+      cy: 260,
       caption: s("cap-s7c"),
     }),
   );
@@ -470,10 +481,10 @@ function build() {
   ]);
   console.log(`wrote ${finalOut}`);
 
-  // contact sheet: one mid-scene frame per scene, tiled 4×3
+  // contact sheet: one mid-scene frame per scene, tiled 4×4
   const mids = [];
   let t = 0;
-  const sceneLens = [10, 14, 16, 14, 16, spedDur + (WEBM.realtimeTo - WEBM.speedTo), 2, 4, 16, 17, 13, 13, 10];
+  const sceneLens = SCENES.map((x) => x.dur);
   for (const d of sceneLens) {
     mids.push(t + d / 2);
     t += d;
@@ -502,8 +513,8 @@ function build() {
   console.log(`total: ${t.toFixed(2)}s`);
 }
 
-// freeze frame source: the exact red-verdict moment in the webm (t=184 s).
-FF(["-ss", "184", "-i", path.join(ASSETS, "hero-raw.webm"), "-frames:v", "1", s2f("freeze-src.png")]);
+// freeze frame source: the exact red-verdict moment in the live webm (t=8 s).
+FF(["-ss", String(WEBM.freezeAt), "-i", path.join(ASSETS, WEBM.file), "-frames:v", "1", s2f("freeze-src.png")]);
 function s2f(n) {
   return D(`slides/${n}`);
 }

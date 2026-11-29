@@ -7,11 +7,19 @@
 import path from "node:path";
 import { mkdirSync } from "node:fs";
 import { ASSETS_DIR, launchEdge, loadEnv, requireEnv } from "./lib/shared.mjs";
-import { HERO_FEATURE } from "./ensure-hero-feature.mjs";
 
 const FLAGSMITH_BASE = "https://reins-flagsmith.fly.dev";
 
-export async function captureFlagsmithUnhealthy(env, log = console.log) {
+/**
+ * Screenshot a feature's Health tab ("Unhealthy Events" with the guardrail reason the
+ * webhook posted). Feature name via argv[2] or FEATURE env (default ai_hero_demo);
+ * output suffix via argv[3] (default "unhealthy").
+ */
+export async function captureFlagsmithUnhealthy(
+  env,
+  { feature, outName = "flagsmith-unhealthy.png" } = {},
+) {
+  const FEATURE = feature ?? env.FEATURE ?? "ai_hero_demo";
   requireEnv(env, [
     "FLAGSMITH_ADMIN_EMAIL",
     "FLAGSMITH_ADMIN_PASSWORD",
@@ -20,6 +28,7 @@ export async function captureFlagsmithUnhealthy(env, log = console.log) {
   ]);
   mkdirSync(ASSETS_DIR, { recursive: true });
   const browser = await launchEdge();
+  const log = console.log;
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     await page.goto(`${FLAGSMITH_BASE}/login`, { waitUntil: "domcontentloaded" });
@@ -39,16 +48,16 @@ export async function captureFlagsmithUnhealthy(env, log = console.log) {
     }
     const url = `${FLAGSMITH_BASE}/project/${env.FLAGSMITH_PROJECT_ID}/environment/${env.FLAGSMITH_ENV_DEV_CLIENT_KEY}/features`;
     await page.goto(url, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(`text=${HERO_FEATURE}`, { timeout: 45_000 });
+    await page.waitForSelector(`text=${FEATURE}`, { timeout: 45_000 });
 
     // Feature Health surfaces on the feature's Health tab (not as a list chip):
     // "Unhealthy Events" with the guardrail reason the webhook posted.
-    await page.locator("span", { hasText: new RegExp(`^${HERO_FEATURE}$`) }).first().click();
+    await page.locator("span", { hasText: new RegExp(`^${FEATURE}$`) }).first().click();
     await page.waitForSelector("text=/^Health$/", { timeout: 15_000 });
     await page.locator("button, a, div", { hasText: /^Health$/ }).first().click();
     await page.waitForSelector("text=Unhealthy Events", { timeout: 20_000 });
     await page.waitForSelector("text=/guardrail/i", { timeout: 20_000 });
-    const out = path.join(ASSETS_DIR, "flagsmith-unhealthy.png");
+    const out = path.join(ASSETS_DIR, outName);
     await page.screenshot({ path: out });
     log(`saved ${out}`);
   } finally {
@@ -58,5 +67,9 @@ export async function captureFlagsmithUnhealthy(env, log = console.log) {
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   const env = loadEnv();
-  await captureFlagsmithUnhealthy(env);
+  const [feature, outName] = process.argv.slice(2);
+  await captureFlagsmithUnhealthy(env, {
+    ...(feature ? { feature } : {}),
+    ...(outName ? { outName } : {}),
+  });
 }
