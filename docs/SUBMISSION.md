@@ -35,8 +35,16 @@ Deadline: **Nov 29, 8:00 PM IST**. Target: submitted by **2:00 PM IST**. Every s
 > **Reins — runtime control for AI agents on self-hosted Flagsmith.** Prompts, models and parameters become
 > Flagsmith flags. New versions roll out behind guardrails on answer quality, token cost and latency, roll back
 > automatically when they get worse (even with zero errors), report the incident to Flagsmith Feature Health, and let
-> Flagsmith Experimentation pick winners. Anything that exposes more users needs a named human. Open source, one
-> command to self-host on Fly, Langfuse integration, plus an Agent Skill that migrates hard-coded AI settings to
-> Flagsmith with the official CLI.
+> Flagsmith Experimentation pick winners. Anything that exposes more users needs a named human.
 >
-> Live console (read-only): https://reins-control.fly.dev — viewer token in the README "Try it live" section.
+> Proven with real models: a candidate that was 10× cheaper and threw zero errors answered "around $99 a month" where
+> the truth was "$24 per seat", scored 0.14 vs 1.0 on quality, and was rolled back automatically at a 20% canary.
+> In the Track 01 experiment, Flagsmith Experimentation showed a concise prompt cutting cost per answer by 40% at equal
+> quality (300 users enrolled).
+>
+> Open source, one command to self-host the whole stack on Fly, Langfuse integration (prompts by version, traces tagged
+> by variant), 444 tests in CI, and an Agent Skill that migrates hard-coded AI settings to Flagsmith with the official
+> CLI (3/3 runs vs 0/2 without it; PR: https://github.com/sudhersankv/knock-knock/pull/1).
+>
+> Repo: https://github.com/sudhersankv/reins · Live console (read-only): https://reins-control.fly.dev — token in the
+> README "Try it live" section.
