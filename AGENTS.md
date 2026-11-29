@@ -83,9 +83,10 @@ docs/                SPEC, PLAN, DECISIONS, infra, research
 
 ## Agent conventions
 
-- Subagents use cheaper models, never the main model:
-  - research and multi-step tasks: `neon-gw/kimi-k3`
-  - quick lookups and simple searches: `neon-gw/deepseek-v4-1-flash`
+- Subagents use Opus (`neon-gw-anthropic/claude-opus-5-5`) — user override on Nov 29 for the UI revamp and
+  everything after it. (Before that, cheaper models were used: kimi-k3, deepseek-v4-1-flash, glm-5-3 for reviews.)
+- UI work follows `docs/design/reference-expand-ai.md` (the user's chosen design reference) and the skills
+  `frontend-design`, `frontend-design-deslop`, `deslop-ui`, `financial-ui-patterns`.
 - Never run Docker locally. All services (Flagsmith, Postgres, Langfuse, apps) run on Fly.io; `fly` CLI is authenticated.
 - The main session is the orchestrator: it plans, writes briefs, reviews and commits. Workers do not commit.
 - Every delivery is reviewed by an independent reviewer on a different model family (see `docs/PLAN.md` review protocol).
