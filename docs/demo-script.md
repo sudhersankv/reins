@@ -1,81 +1,93 @@
-# Demo video script (STAR) — read this aloud over `reins-walkthrough.mp4`
+# Demo video — what to say (about 3 minutes)
 
-About **3:00**. Read at a calm pace (~140 words a minute). Each block starts when its screen appears; the video holds
-each screen long enough for its words. Words in **bold** are on screen at that moment.
+Talk to the viewer like you're showing a friend something you built. You don't need to read word for word; the lines
+below are a natural version you can say as is. The grey cues tell you what's on screen. The silent video
+(`reins-walkthrough.mp4`, no subtitles) holds each screen long enough for these words at a relaxed pace.
+
+The structure underneath is STAR — Situation, Task, Action, Result — but you never say those words out loud.
+
+**One term to use consistently:** an **agent config** is everything that decides how an AI agent behaves — which
+model it uses, its prompt, and settings like temperature.
 
 ---
 
-## S — Situation · 0:00 – 0:30
-*Screen: the Reins home page — the two answers side by side.*
+## Situation — the problem · 0:00 – 0:28
+*(on screen: the Reins home page, two answers side by side)*
 
-Teams that build AI agents change their prompts and models all the time, to make answers better or cheaper.
-The problem is that when an AI change goes wrong, nothing crashes.
+Hi, I'm [your name], and this is Reins.
 
-Here's a real example from our test. We asked a support bot: how much does the Pro plan cost?
-The current version says **$24 per seat per month**. A cheaper model, answering from memory, says **around $99 a month**.
-Both sound confident. Only one is true. And no error was thrown.
+If you build AI agents, you change them all the time: a new prompt here, a cheaper model there.
+And when one of those changes makes your agent worse, nothing breaks.
 
-## T — Task · 0:30 – 1:02
-*Screen: "Cheaper, faster, and wrong."*
+Look at this. I asked a support bot what the Pro plan costs.
+The current agent says twenty-four dollars per seat. A cheaper version, answering from memory, says about ninety-nine
+dollars a month. It sounds just as sure of itself. It's wrong. And there's no error anywhere.
 
-That cheaper version was ten times cheaper and faster, with zero errors. Every normal dashboard would call it a win.
+## Task — what I set out to build · 0:28 – 1:00
+*(on screen: "Cheaper, faster, and wrong")*
 
-*Screen: "Flagsmith is the dimmer. Reins is the smoke detector wired to it."*
+That cheaper version was ten times cheaper and faster, with zero errors. Any normal dashboard would call it a win.
 
-Software teams already have a safe way to release risky changes: feature flags. A feature flag is a switch in your
-code that you control from outside, so you can turn something on for twenty percent of users, and back off, without
-redeploying. **Flagsmith** is an open-source feature-flag platform, and we run it on our own servers.
+*(on screen: "Flagsmith is the dimmer. Reins is the smoke detector wired to it.")*
 
-But Flagsmith can't tell whether an AI answer got worse. So the task was: build that missing part on top of
-Flagsmith. We call it **Reins**.
+Teams already have a careful way to ship risky changes: feature flags. A flag is a switch you control from outside your
+code, so you can give a change to twenty percent of users and pull it back without redeploying.
+Flagsmith is an open-source platform for that, and I run it on my own servers.
+What Flagsmith can't do is judge an AI answer. That's the piece I built.
 
-## A — Action · 1:02 – 2:18
-*Screen: "How a rollout goes."*
+## Action — how Reins works · 1:00 – 2:25
+*(on screen: "How a rollout goes")*
 
-Here's how it works. The agent's prompt, model and settings live in one Flagsmith flag.
-A new version starts at zero percent, and a person starts it at twenty percent.
-Every answer is then scored by an independent judge model, and Reins records the cost and speed too.
-Every thirty seconds, it compares the new version with the current one.
+Reins keeps each agent config in one Flagsmith flag. The prompt text lives in Git or in Langfuse, and the flag just
+points at a version.
+A new agent config starts at zero percent, and a person starts it at twenty.
+From then on, a separate judge model scores every answer, and Reins tracks the cost and speed as well.
+Every thirty seconds, it compares the new agent config with the current one.
 
-*Screen: the Reins console, the list of AI configs.*
+*(on screen: the Reins console — a list of agent configs)*
 
-This is the Reins console. Each row is a Flagsmith flag holding an AI configuration, with what Reins is doing,
-in plain words.
+This is the Reins console. Every row is an agent config living in Flagsmith, and it tells you in plain words what Reins
+is doing with it.
 
-*Screen: `ai_live_demo`.*
+*(on screen: the `ai_live_demo` page)*
 
-This is that real run. Answer quality fell to **0.14**, against **1.0** for the current version.
-So Reins rolled it back on its own, through Flagsmith, about a second after it crossed the limit.
-Below, you can see the flag that's serving, each limit, the rule that fired, and the timeline.
-Reins may make things safer on its own, but every step up needs a named person.
+Here's that real run. Quality dropped to point one four, against one point oh for the current agent.
+So Reins pulled the new agent config back to zero on its own, through Flagsmith, about a second after it crossed the
+limit. You can see which config is serving, every number against its limit, and the full timeline.
+And one rule matters: Reins can always make things safer by itself, but every step up needs a real person to approve it.
 
-*Screen: Flagsmith's dashboard, the feature's Health tab.*
+*(on screen: Flagsmith's dashboard — the Health tab)*
 
-This is Flagsmith itself. Reins reported the incident to Flagsmith's **Feature Health**, with the numbers.
+This isn't hidden in my own tool. Reins writes the incident into Flagsmith's Feature Health, with the numbers, right
+where the team already manages its flags.
 
-*Screen: Langfuse, one traced answer.*
+*(on screen: Langfuse — prompt versions, then one traced answer)*
 
-And every answer is traced in Langfuse, tagged with the version that produced it.
+And this is Langfuse, an open-source tool for managing prompts and inspecting every AI call.
+Reins uses it both ways: it loads the prompt version the flag points to, and it logs every answer back, tagged with the
+agent config that produced it and its quality score. So when something goes wrong, you can read the exact answers.
 
-## R — Result · 2:18 – 3:00
-*Screen: home page, the "Experiment" tab.*
+## Result — what you get · 2:25 – 3:05
+*(on screen: the home page — the Experiment tab)*
 
-The result: a bad AI change is caught by what it says, not by whether it crashes, and pulled back in seconds.
-When a change is good, Reins hands the decision to **Flagsmith Experimentation**. A shorter prompt cut the cost per
-answer by **forty percent**, with the same quality.
+So a bad agent change gets caught by what it says, not by whether it crashes, and it's rolled back in seconds, even if
+nobody's watching.
+And when a change looks good, Reins lets Flagsmith's experiments decide. In my test, a shorter prompt cut the cost of
+every answer by forty percent, with the same quality.
 
-*Screen: "Your stack, one command."*
+*(on screen: "Your stack, one command")*
 
-Everything is open source. One command sets up the whole stack on your own servers.
+It's all open source, and one command sets up the whole stack, Flagsmith, Reins and Langfuse, on your own servers.
 
-*Screen: the knock-knock pull request on GitHub.*
+*(on screen: the knock-knock pull request on GitHub)*
 
-And our agent skill moved the hard-coded prompts of a real game into Flagsmith. Here's the pull request it made.
+If your prompts are hard-coded today, there's an agent skill that moves them into Flagsmith for you. This is the pull
+request it opened on a game I built.
 
-*Screen: the Reins repository on GitHub, then the coral sign-off.*
+*(on screen: the Reins repository on GitHub, then the closing page)*
 
-The code is at **github.com/sudhersankv/reins**, and the live console is at **reins-control.fly.dev**.
-That's Reins: ship AI changes like features, and keep a hand on them.
+The code is at github dot com, slash sudhersankv, slash reins, and the live console is at reins-control dot fly dot dev.
+That's Reins: change your AI agents the way you ship features, and keep a hand on the reins.
 
 ---
 
@@ -90,6 +102,6 @@ That's Reins: ship AI changes like features, and keep a hand on them.
 | Flagsmith bug we reported | https://github.com/Flagsmith/flagsmith/issues/9154 |
 
 ### Notes
-- Every number you say (24 vs 99 dollars, ten times cheaper, 0.14 vs 1.0, forty percent) is on screen and comes from
-  a real run.
-- If a block runs long, pause the video while recording, or speak a little faster.
+- Every number you say (24 vs 99 dollars, ten times cheaper, 0.14 vs 1.0, forty percent) is on screen and comes from a
+  real run.
+- If you run long in a section, pause the video while you talk; nothing on screen depends on timing.
